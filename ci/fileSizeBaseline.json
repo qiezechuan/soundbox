@@ -1,0 +1,14 @@
+{
+  "src/App.tsx": 3032,
+  "src/components/app/scratchpad/ScratchpadCanvas.tsx": 866,
+  "src/components/DevDebugOverlay.tsx": 1012,
+  "src/components/FloatingPlayerControls.tsx": 1150,
+  "src/components/modal/SettingsModal.tsx": 1479,
+  "src/components/visualizer/pendolo/VisualizerPendolo.tsx": 862,
+  "src/components/visualizer/settingsPanels.tsx": 923,
+  "src/library/app/GridViewOverlayHost.tsx": 846,
+  "src/library/suites/grid/artist/ArtistGridView.tsx": 1580,
+  "src/library/suites/grid/collection/GridView.tsx": 2314,
+  "src/library/suites/grid/directory/GridMap.tsx": 1217,
+  "src/library/suites/grid/home/Grid3DSlider.tsx": 911
+}
