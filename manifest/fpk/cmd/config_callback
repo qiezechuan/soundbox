@@ -10,11 +10,18 @@ CMD_MAIN="$(dirname "$0")/main"
 
 log() { printf '[soundbox-config] %s\n' "$*"; }
 
-MUSIC_ROOT_VALUE="${music_root:-${MUSIC_ROOT:-}}"
+# 向导字段 wizard_music_root 由应用中心注入为同名环境变量；
+# 同时兼容历史字段名 music_root / MUSIC_ROOT。
+MUSIC_ROOT_VALUE="${wizard_music_root:-${music_root:-${MUSIC_ROOT:-}}}"
 if [ -z "$MUSIC_ROOT_VALUE" ]; then
-    log "未收到 music_root，配置不变"
+    log "未收到 wizard_music_root，配置不变"
     exit 0
 fi
+
+# 去掉尾部斜杠：同一目录的两种写法必须落到同一个值上，否则服务端缓存比对会误判
+while [ "${MUSIC_ROOT_VALUE%/}" != "$MUSIC_ROOT_VALUE" ]; do
+    MUSIC_ROOT_VALUE="${MUSIC_ROOT_VALUE%/}"
+done
 
 mkdir -p "$PKG_ETC" "$PKG_VAR"
 cat > "$CONF_FILE" <<EOF

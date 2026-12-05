@@ -48,6 +48,29 @@ chmod 755 "$STAGE"/cmd/*
 [ -f "$STAGE/target/dist/index.html" ] && ok "app.tgz 内有 dist/index.html" || bad "缺 dist/index.html"
 [ -f "$STAGE/target/server/nas-server.mjs" ] && ok "app.tgz 内有 server/nas-server.mjs" || bad "缺 nas-server.mjs"
 
+# --- 桌面图标链路：manifest 声明 → 壳里 ui/ → app 内 ui/ → 入口与图标文件 ----------
+UIDIR="$(sed -n 's|^desktop_uidir=||p' "$STAGE/shell/manifest")"
+LAUNCHNAME="$(sed -n 's|^desktop_applaunchname=||p' "$STAGE/shell/manifest")"
+{ [ "$UIDIR" = "ui" ] && [ "$LAUNCHNAME" = "soundbox.Application" ]; } \
+    && ok "manifest 声明 desktop_uidir=${UIDIR} / desktop_applaunchname=${LAUNCHNAME}" \
+    || bad "manifest 桌面入口声明异常（uidir=${UIDIR}, launch=${LAUNCHNAME}）"
+[ -f "$STAGE/shell/${UIDIR}/config" ] && ok "fpk 壳内有 ${UIDIR}/config" || bad "fpk 壳内缺 ${UIDIR}/config"
+[ -f "$STAGE/target/${UIDIR}/config" ] && ok "安装目录内有 ${UIDIR}/config（桌面入口基准）" || bad "安装目录缺 ${UIDIR}/config（装完桌面不会有图标）"
+grep -q "\"${LAUNCHNAME}\"" "$STAGE/target/${UIDIR}/config" 2>/dev/null \
+    && ok "入口名与 manifest 一致" || bad "ui/config 里找不到入口 ${LAUNCHNAME}"
+for size in 64 256; do
+    [ -f "$STAGE/target/${UIDIR}/images/icon_${size}.png" ] \
+        && ok "入口图标 icon_${size}.png 存在" || bad "缺入口图标 icon_${size}.png"
+done
+[ -f "$STAGE/shell/ICON.PNG" ] && [ -f "$STAGE/shell/ICON_256.PNG" ] \
+    && ok "包根目录 ICON.PNG / ICON_256.PNG 存在" || bad "包根目录缺应用图标"
+
+# --- 向导声明：字段名必须是 wizard_ 前缀，避免与系统变量冲突 --------------------
+for wiz in install config; do
+    grep -q '"wizard_music_root"' "$STAGE/shell/wizard/${wiz}" 2>/dev/null \
+        && ok "wizard/${wiz} 字段为 wizard_music_root" || bad "wizard/${wiz} 未使用 wizard_music_root 字段"
+done
+
 # --- 测试曲库：没有现成就现造两个 wav，保证扫描链路真有东西可读 -----------------
 if [ -z "$MUSIC_ROOT" ]; then
     MUSIC_ROOT="${STAGE}/music"
@@ -112,7 +135,51 @@ else
     bad "曲目里取不到 id，跳过 Range 检查"
 fi
 
-echo "== 5. 停止（cmd/main stop）=="
+echo "== 5. 更换音乐目录后重扫 =="
+MUSIC_ROOT_2="${STAGE}/music2"
+mkdir -p "$MUSIC_ROOT_2/新专辑"
+python3 - "$MUSIC_ROOT_2" <<'PY'
+import math, struct, sys, wave, os
+root = sys.argv[1]
+tracks = [("01 新目录曲目一.wav", 392.0, 1.0), ("02 新目录曲目二.wav", 440.0, 1.0), ("新专辑/03 新目录曲目三.wav", 494.0, 1.0)]
+for name, freq, secs in tracks:
+    path = os.path.join(root, name)
+    rate, amp = 22050, 12000
+    with wave.open(path, "w") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate)
+        frames = bytearray()
+        for i in range(int(rate * secs)):
+            v = int(amp * math.sin(2 * math.pi * freq * i / rate))
+            frames += struct.pack("<hh", v, v)
+        w.writeframes(bytes(frames))
+PY
+echo "  已生成第二个曲库 ${MUSIC_ROOT_2}（3 首）"
+
+wizard_music_root="$MUSIC_ROOT_2/" "$STAGE/cmd/config_callback" && ok "config_callback 返回 0" || bad "config_callback 失败"
+grep -q "^MUSIC_ROOT=${MUSIC_ROOT_2}$" "$STAGE/etc/soundbox.conf" 2>/dev/null \
+    && ok "配置已切到新目录（尾部斜杠已归一）" || bad "配置没切到新目录：$(cat "$STAGE/etc/soundbox.conf" 2>/dev/null)"
+
+count_new=""
+for _ in $(seq 1 40); do
+    lib_new="$(curl -fsS --max-time 5 "${BASE}/nas/api/library" 2>/dev/null)"
+    count_new="$(printf '%s' "$lib_new" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(Array.isArray(t)?t.length:(t.length||0))}catch(e){console.log("parse-error")}})')"
+    [ "$count_new" = "3" ] && break
+    sleep 1
+done
+[ "$count_new" = "3" ] && ok "换目录后重新扫描到 ${count_new} 首新曲目" || bad "换目录后曲库为 ${count_new:-空}（期望 3，旧目录是 2）"
+
+if [ "$count_new" = "3" ]; then
+    new_title="$(printf '%s' "$lib_new" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(t.map(x=>x.title||x.name||"").join("|"))}catch(e){console.log("")}})')"
+    case "$new_title" in
+        *新目录曲目*) ok "曲库内容来自新目录（${new_title}）" ;;
+        *) bad "曲库内容不是新目录的曲目（${new_title}）" ;;
+    esac
+    new_id="$(printf '%s' "$lib_new" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(t[0]&&(t[0].id??t[0].songId)||"")}catch(e){console.log("")}})')"
+    new_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -r 0-1023 "${BASE}/nas/api/stream/${new_id}" 2>/dev/null)"
+    [ "$new_code" = "206" ] && ok "新目录曲目可正常串流（HTTP 206）" || bad "新目录曲目串流返回 ${new_code}"
+fi
+
+echo "== 6. 停止（cmd/main stop）=="
 "$STAGE/cmd/main" stop && ok "main stop 返回 0" || bad "main stop 失败"
 sleep 1
 "$STAGE/cmd/main" status >/dev/null 2>&1 && bad "stop 后 status 仍报 running" || ok "stop 后 status 报 stopped"

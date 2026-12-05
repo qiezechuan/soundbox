@@ -82,11 +82,15 @@ const audioMimeByExt = {
 const songIdOf = (relPath) => crypto.createHash('sha1').update(relPath).digest('hex').slice(0, 16);
 
 /** 递归收集音频文件与同目录歌词 / 封面文件。 */
-async function walk(dirAbs, dirRel, out, ignoredDirs) {
+async function walk(dirAbs, dirRel, out, ignoredDirs, walkStats) {
     let entries;
     try {
         entries = await fsp.readdir(dirAbs, { withFileTypes: true });
     } catch (error) {
+        if (walkStats) {
+            walkStats.unreadable += 1;
+            if (!walkStats.firstError) walkStats.firstError = `${dirAbs}: ${error.message}`;
+        }
         log(`跳过不可读目录 ${dirAbs}: ${error.message}`);
         return;
     }
@@ -101,7 +105,7 @@ async function walk(dirAbs, dirRel, out, ignoredDirs) {
         if (entry.isDirectory()) {
             const childRel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
             if (ignoredDirs.has(childRel)) continue;
-            await walk(childAbs, childRel, out, ignoredDirs);
+            await walk(childAbs, childRel, out, ignoredDirs, walkStats);
             continue;
         }
         if (!entry.isFile()) continue;
@@ -254,8 +258,19 @@ export async function scanLibrary({ force = false } = {}) {
             await fsp.mkdir(coverAssetDir, { recursive: true });
 
             const entries = [];
-            await walk(MUSIC_ROOT, '', entries, new Set());
+            const walkStats = { unreadable: 0, firstError: '' };
+            await walk(MUSIC_ROOT, '', entries, new Set(), walkStats);
             log(`发现 ${entries.length} 个音频文件，开始解析元数据…`);
+
+            // 目录读不到（权限 / 不存在）时不能静默当成"空曲库"，否则用户只看到"扫描不出来"。
+            if (entries.length === 0 && walkStats.unreadable > 0) {
+                libraryState.error = `音乐目录无法读取（${walkStats.firstError}），请确认路径存在、且已在应用设置里给音舱授权该文件夹`;
+                log(`警告：${libraryState.error}`);
+            }
+
+            if (walkStats.unreadable > 0) {
+                log(`共 ${walkStats.unreadable} 个目录不可读，首个：${walkStats.firstError}`);
+            }
 
             coverIndex.clear();
             lyricIndex.clear();
@@ -297,7 +312,14 @@ export async function scanLibrary({ force = false } = {}) {
 async function bootstrapLibrary() {
     try {
         const cached = JSON.parse(await fsp.readFile(path.join(CACHE_DIR, 'library.json'), 'utf8'));
-        if (Array.isArray(cached.songs)) {
+        const cachedRoot = cached.root ? path.resolve(cached.root) : '';
+        // 换了音乐目录后，旧索引里的 relPath 全部失效（拼出来的绝对路径指向旧目录），
+        // 继续复用只会让界面显示一堆点不开的歌，所以根目录一变就丢弃缓存并清掉封面。
+        if (cachedRoot && cachedRoot !== MUSIC_ROOT) {
+            log(`曲库根目录已变更（${cachedRoot} → ${MUSIC_ROOT}），丢弃旧缓存并全量重扫`);
+            await fsp.rm(path.join(CACHE_DIR, 'library.json'), { force: true });
+            await fsp.rm(path.join(CACHE_DIR, 'covers'), { recursive: true, force: true });
+        } else if (Array.isArray(cached.songs)) {
             libraryState.songs = cached.songs;
             libraryState.scannedAt = cached.scannedAt || 0;
             libraryState.stats = { total: cached.songs.length, parsed: cached.songs.length, skipped: 0, failed: 0 };

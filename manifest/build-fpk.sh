@@ -93,6 +93,11 @@ cat > "$APP_DIR/package.json" <<EOF
 }
 EOF
 
+# 桌面入口声明（manifest 里 desktop_uidir=ui）以应用安装目录 TRIM_APPDEST 为基准，
+# 所以 ui/ 必须同时进 app.tgz；只放 fpk 壳里会出现"装好了但桌面没有图标"。
+log "把桌面入口 ui/ 一并放进 app（安装后 target/ui）"
+cp -R "${SHELL_DIR}/ui" "$APP_DIR/ui"
+
 # --- 图标 -----------------------------------------------------------------
 ICON_64="${SHELL_DIR}/ui/images/icon_64.png"
 ICON_256="${SHELL_DIR}/ui/images/icon_256.png"
