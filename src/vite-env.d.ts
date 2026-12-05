@@ -77,7 +77,8 @@ declare global {
     mimeType?: string | null;
   }
 
-  type ElectronKugouOperation = import('./services/onlineMusic/kugou/kugouTransport').KugouOperation;
+  /** soundbox：纯本地曲库，不注册任何在线 provider；保留占位以兼容旧类型引用。 */
+  type ElectronKugouOperation = string;
 
   interface ElectronAudioCacheStats {
     size: number;
@@ -1007,30 +1008,6 @@ declare global {
       restartNeteaseApi: (reason?: 'needed') => Promise<ElectronNeteaseApiStatus>;
       onNeteaseApiStatusChanged: (callback: (status: ElectronNeteaseApiStatus) => void) => () => void;
       getKugouApiStatus: () => Promise<ElectronKugouApiStatus>;
-      fnmusicRequest: (
-        operation: 'login' | 'logout' | 'request' | 'stream' | 'coverUrl' | 'getStatus',
-        params?: import('./services/onlineMusic/fnmusic/fnmusicTransport').FnMusicBridgeParams,
-      ) => Promise<import('./services/onlineMusic/fnmusic/fnmusicTransport').FnMusicBridgeResult>;
-      qishuiRequest: (
-        operation: import('./services/onlineMusic/qishui/qishuiTransport').QishuiOperation,
-        params?: import('./services/onlineMusic/qishui/qishuiTransport').QishuiParams,
-      ) => Promise<import('./services/onlineMusic/qishui/qishuiTransport').QishuiBridgeResult>;
-      bodianRequest: (
-        operation: import('./services/onlineMusic/bodian/bodianTransport').BodianOperation,
-        params?: import('./services/onlineMusic/bodian/bodianTransport').BodianParams,
-      ) => Promise<import('./services/onlineMusic/bodian/bodianTransport').BodianBridgeResult>;
-      ytmRequest: (
-        operation: import('./services/onlineMusic/ytm/ytmTransport').YtmOperation,
-        params?: import('./services/onlineMusic/ytm/ytmTransport').YtmParams,
-      ) => Promise<import('./services/onlineMusic/ytm/ytmTransport').YtmBridgeResult>;
-      appleMusicRequest: (
-        operation: import('./services/onlineMusic/appleMusic/appleMusicTransport').AppleMusicOperation,
-        params?: import('./services/onlineMusic/appleMusic/appleMusicTransport').AppleMusicParams,
-      ) => Promise<import('./services/onlineMusic/appleMusic/appleMusicTransport').AppleMusicBridgeResult>;
-      spotifyRequest: (
-        operation: import('./services/onlineMusic/spotify/spotifyTransport').SpotifyOperation,
-        params?: import('./services/onlineMusic/spotify/spotifyTransport').SpotifyParams,
-      ) => Promise<import('./services/onlineMusic/spotify/spotifyTransport').SpotifyBridgeResult>;
       kugouRequest: (
         operation: ElectronKugouOperation,
         params?: Record<string, string | number | boolean | undefined>,

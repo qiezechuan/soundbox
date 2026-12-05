@@ -10,9 +10,8 @@ import { createLocalLibraryAssignment, resolveEntityNames } from './localLibrary
 
 type LegacyLocalSong = LocalSong & Record<string, unknown>;
 
-const isMetadataSource = (value: unknown): value is LocalSongMetadataSource => (
-  value === 'netease' || value === 'qq' || value === 'kugou'
-);
+// soundbox: the provider-backed metadata sources are stripped, so a legacy record carries none.
+const isMetadataSource = (_value: unknown): _value is LocalSongMetadataSource => false;
 
 const readString = (value: unknown): string | undefined => (
   typeof value === 'string' ? cleanLocalLibraryName(value) : undefined
@@ -40,7 +39,7 @@ const readLegacyArtists = (record: Record<string, unknown>) => {
 const buildLegacyOnlineMetadata = (record: Record<string, unknown>, now: number): LocalSongOnlineMetadata | undefined => {
   const source = isMetadataSource(record.matchedMetadataSource)
     ? record.matchedMetadataSource
-    : (record.matchedSongId !== undefined || record.matchedAlbumId !== undefined ? 'netease' : undefined);
+    : undefined;
   const songId = readProviderId(record.matchedMetadataSongId) ?? readProviderId(record.matchedSongId);
   const albumId = readProviderId(record.matchedMetadataAlbumId) ?? readProviderId(record.matchedAlbumId);
   const title = readString(record.matchedTitle);
@@ -48,8 +47,9 @@ const buildLegacyOnlineMetadata = (record: Record<string, unknown>, now: number)
   const albumName = readString(record.matchedAlbumName);
   const coverUrl = readString(record.matchedCoverUrl);
   if (!source && songId === undefined && !title && artists.length === 0 && !albumName && !coverUrl) return undefined;
+  if (!source) return undefined;
   return {
-    source: source || 'netease',
+    source,
     songId,
     albumId,
     title,

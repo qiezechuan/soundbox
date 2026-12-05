@@ -14,7 +14,7 @@ interface FolderAutoMatchEditorProps {
     songs: LocalSong[];
     assignments: LocalLibraryAssignment[];
     isDaylight: boolean;
-    onManualMatch: (song: LocalSong) => void;
+    onManualMatch?: (song: LocalSong) => void;
     onChanged: () => Promise<void>;
 }
 

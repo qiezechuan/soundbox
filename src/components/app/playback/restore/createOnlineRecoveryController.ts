@@ -53,10 +53,10 @@ type RecoveryControllerParams = {
     onlineAudioUrlRefreshBufferMs: number;
 };
 
-// Provider stream URLs carry a per-request token in the query (QQ mints a fresh `vkey`/`guid`
-// every call), so comparing whole URLs never matches and the error -> refresh -> error cycle
-// runs unbounded. The origin+path identifies the media file itself, which is what "we already
-// refreshed this and it still failed" actually means. Cleared again once playback succeeds.
+// A stream URL can carry a per-request token in the query, so comparing whole URLs never matches
+// and the error -> refresh -> error cycle runs unbounded. The origin+path identifies the media file
+// itself, which is what "we already refreshed this and it still failed" actually means. Cleared
+// again once playback succeeds.
 export const getOnlineRecoveryKey = (src: string | null | undefined): string | null => {
     if (!src) {
         return null;
@@ -64,12 +64,6 @@ export const getOnlineRecoveryKey = (src: string | null | undefined): string | n
 
     try {
         const parsedUrl = new URL(src);
-        // The desktop app's own YouTube Music and Spotify stream URLs are new on every request too:
-        // without this a track that keeps failing would be refreshed forever, each time under a
-        // different string.
-        if (parsedUrl.protocol === 'folia-ytm:' || parsedUrl.protocol === 'folia-spotify:') {
-            return `${parsedUrl.protocol}//${parsedUrl.host}${parsedUrl.pathname}`;
-        }
         // Only remote streams carry a token in the query; blob: and friends have no meaningful origin.
         if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
             return src;

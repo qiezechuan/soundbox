@@ -142,28 +142,10 @@ export async function searchOnlineMetadata(
         .slice(0, limit);
 }
 
-// Preserves the established NetEase-to-QQ fallback and appends KuGou as the final provider-backed source.
+// soundbox: every provider-backed source is stripped, so the automatic metadata search is a no-op.
 export async function findAutomaticOnlineMetadataCandidate(
-    song: LocalSong,
-    signal?: AbortSignal,
+    _song: LocalSong,
+    _signal?: AbortSignal,
 ): Promise<OnlineMetadataCandidate | null> {
-    const target = buildLocalSongMetadataSearchTarget(song);
-    const query = buildLocalSongMetadataSearchQuery(song);
-    let neteaseCandidates: OnlineMetadataCandidate[] = [];
-    try {
-        neteaseCandidates = await searchOnlineMetadata('netease', query, target, { limit: 10, signal });
-    } catch (error) {
-        if ((error as Error).name === 'AbortError') throw error;
-        console.warn('[LocalMusic] NetEase metadata search failed, falling back to QQ:', error);
-    }
-    if (neteaseCandidates[0]?.titleMatched) return neteaseCandidates[0];
-    try {
-        const qqCandidates = await searchOnlineMetadata('qq', query, target, { limit: 10, signal });
-        if (qqCandidates[0]?.titleMatched) return qqCandidates[0];
-    } catch (error) {
-        if ((error as Error).name === 'AbortError') throw error;
-        console.warn('[LocalMusic] QQ metadata search failed, falling back to KuGou:', error);
-    }
-    const kugouCandidates = await searchOnlineMetadata('kugou', query, target, { limit: 10, signal });
-    return kugouCandidates[0]?.titleMatched ? kugouCandidates[0] : null;
+    return null;
 }

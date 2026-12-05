@@ -8,7 +8,6 @@ import {
     writeCoverAsset,
     type BinaryAssetWriteResult,
 } from './binaryAssetStore';
-import { lyricProxyWebUrl } from './lyricProxy';
 
 interface StoredCoverDescriptor extends BinaryAssetWriteResult { }
 
@@ -21,20 +20,8 @@ const isStoredCoverDescriptor = (value: unknown): value is StoredCoverDescriptor
         && typeof candidate.updatedAt === 'number';
 };
 
-const buildCoverRequestUrl = (coverUrl: string): string => {
-    if (typeof window !== 'undefined' && window.electron) return coverUrl;
-    try {
-        const hostname = new URL(coverUrl).hostname;
-        if (hostname === 'y.gtimg.cn'
-            || hostname === 'kugou.com' || hostname.endsWith('.kugou.com')
-            || hostname === 'kgimg.com' || hostname.endsWith('.kgimg.com')) {
-            return lyricProxyWebUrl(coverUrl);
-        }
-    } catch {
-        return coverUrl;
-    }
-    return coverUrl;
-};
+// soundbox: no provider host needs the image proxy any more - the NAS serves the covers itself.
+const buildCoverRequestUrl = (coverUrl: string): string => coverUrl;
 
 // Also used where a remote cover's bytes are wanted once (a local collection cover taken from a song).
 export const fetchCoverBlob = async (coverUrl: string): Promise<Blob> => {

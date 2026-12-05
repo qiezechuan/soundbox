@@ -2,18 +2,12 @@ import { OnlineProviderError } from '../../types/onlineMusic';
 import type { OnlineMusicProvider, OnlineProviderId, ProviderCapabilities } from '../../types/onlineMusic';
 import type { SongResult } from '../../types';
 import { getPlaybackSourceRef } from '../../utils/appPlaybackGuards';
-import { neteaseProvider } from './netease/neteaseProvider';
-import { kugouProvider } from './kugou/kugouProvider';
-import { qqProvider } from './qq/qqProvider';
-import { bodianProvider } from './bodian/bodianProvider';
-import { ytmProvider } from './ytm/ytmProvider';
-import { spotifyProvider } from './spotify/spotifyProvider';
-import { qishuiProvider } from './qishui/qishuiProvider';
-import { appleMusicProvider } from './appleMusic/appleMusicProvider';
-import { fnmusicProvider } from './fnmusic/fnmusicProvider';
 
 // src/services/onlineMusic/providerRegistry.ts
 
+// soundbox: 纯本地曲库播放器，不注册任何在线 provider。
+// 注册表 API 与 omni 签名完整保留（编译期兼容、UI 调用不报错），
+// 但运行时 provider 列表恒为空，所有在线能力天然失效。
 const providers = new Map<OnlineProviderId, OnlineMusicProvider>();
 
 // Folium mods register and remove providers at runtime, after the UI first read the list. The version
@@ -113,15 +107,3 @@ export const requireOnlineMusicProviderForSong = (song: SongResult): OnlineMusic
     }
     return requireOnlineMusicProvider(sourceRef.providerId);
 };
-
-registerOnlineMusicProvider(neteaseProvider);
-registerOnlineMusicProvider(kugouProvider);
-registerOnlineMusicProvider(qqProvider);
-registerOnlineMusicProvider(bodianProvider);
-registerOnlineMusicProvider(ytmProvider);
-registerOnlineMusicProvider(spotifyProvider);
-
-registerOnlineMusicProvider(qishuiProvider);
-
-registerOnlineMusicProvider(appleMusicProvider);
-registerOnlineMusicProvider(fnmusicProvider);

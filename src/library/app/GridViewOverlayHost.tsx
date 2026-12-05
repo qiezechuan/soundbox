@@ -28,7 +28,6 @@ import { useArtistResource } from '../core/artist/useArtistResource';
 import type { LibraryLocalCatalogSnapshot } from '../core/home/home.contract';
 import { LocalLibraryEntityPanel } from '../../components/modal/LocalLibraryEntityPanel';
 import { LocalFolderSongInfoPanel } from '../../components/modal/LocalFolderSongInfoPanel';
-import { LocalSongMetadataMatchDialog } from '../../components/modal/LocalSongMetadataMatchDialog';
 import { useScratchpadStore } from '../../stores/useScratchpadStore';
 import LocalCollectionCoverDialog from '../../components/local-collection-cover/LocalCollectionCoverDialog';
 import { resolveLocalCollectionCover } from '../core/collection/cover/localCollectionCover';
@@ -825,18 +824,6 @@ const GridViewOverlayHost: React.FC<GridViewOverlayHostProps> = ({
                     songs={coverEditingSongs}
                     isDaylight={isDaylight}
                     onClose={() => setCoverEditingCollection(null)}
-                />
-            )}
-            {matchingSong && (
-                <LocalSongMetadataMatchDialog
-                    song={matchingSong}
-                    assignment={matchingSongAssignment}
-                    isDaylight={isDaylight}
-                    onClose={() => setMatchingSongId(null)}
-                    onChanged={async () => {
-                        await localLibraryCatalog.reload();
-                        await surfaceProps.onRefreshLocalSongs();
-                    }}
                 />
             )}
         </>

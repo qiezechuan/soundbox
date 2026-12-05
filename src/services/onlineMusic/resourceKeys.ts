@@ -1,25 +1,14 @@
 import type { SongResult } from '../../types';
-import { getPlaybackSongKey, getPlaybackSourceRef } from '../../utils/appPlaybackGuards';
+import { getPlaybackSongKey } from '../../utils/appPlaybackGuards';
 
 // src/services/onlineMusic/resourceKeys.ts
+// soundbox: no provider-specific key variant is left, so a resource key is just its kind and song.
 
 export type SongResourceKind = 'audio' | 'lyric' | 'cover' | 'replayGain';
 
-export const getSongResourceCacheKey = (kind: SongResourceKind, song: SongResult): string => {
-    const sourceRef = getPlaybackSourceRef(song);
-    const versionedKind = kind === 'cover'
-        && sourceRef.kind === 'online'
-        && sourceRef.providerId === 'kugou'
-        ? 'cover_v2'
-        : kind;
-    return `${versionedKind}_${getPlaybackSongKey(song)}`;
-};
+export const getSongResourceCacheKey = (kind: SongResourceKind, song: SongResult): string => (
+    `${kind}_${getPlaybackSongKey(song)}`
+);
 
-export const getLegacySongResourceCacheKeys = (kind: SongResourceKind, song: SongResult): string[] => {
-    const sourceRef = getPlaybackSourceRef(song);
-    if (sourceRef.kind !== 'online' || sourceRef.providerId !== 'netease') return [];
-    return [
-        ...(sourceRef.variant === 'cloud' ? [`${kind}_cloud_${sourceRef.mediaId}`] : []),
-        `${kind}_${sourceRef.mediaId}`,
-    ];
-};
+// soundbox: the legacy provider keys are no longer written, so there is nothing to clean up.
+export const getLegacySongResourceCacheKeys = (_kind: SongResourceKind, _song: SongResult): string[] => [];

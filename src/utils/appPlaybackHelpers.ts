@@ -61,53 +61,15 @@ export const toSafeRemoteUrl = (url: string | null | undefined): string | null |
         return url;
     }
 
-    const normalizedUrl = url.split(/,\s*(?=https?:\/\/)/i)[0]?.trim() || url;
-
-    if (normalizedUrl.startsWith('http:') && normalizedUrl.includes('music.126.net')) {
-        return normalizedUrl.replace('http:', 'https:');
-    }
-
-    try {
-        const parsedUrl = new URL(normalizedUrl);
-        if (
-            parsedUrl.protocol === 'http:' &&
-            parsedUrl.hostname.startsWith('fs.') &&
-            parsedUrl.hostname.endsWith('.kugou.com')
-        ) {
-            return normalizedUrl.replace(/^http:/, 'https:');
-        }
-    } catch {
-        return normalizedUrl;
-    }
-
-    return normalizedUrl;
+    return url.split(/,\s*(?=https?:\/\/)/i)[0]?.trim() || url;
 };
 
-// Keeps KuGou's original HTTP media URL only in Electron; Web/PWA retains HTTPS normalization.
+// soundbox: no provider-specific media host is special-cased any more, so the safe URL is also the
+// playback URL; kept as its own export for the callers that already read it.
 export const toSafePlaybackUrl = (
     url: string | null | undefined,
-    isElectron = typeof window !== 'undefined' && Boolean(window.electron)
-): string | null | undefined => {
-    if (!url || !isElectron) {
-        return toSafeRemoteUrl(url);
-    }
-
-    const normalizedUrl = url.split(/,\s*(?=https?:\/\/)/i)[0]?.trim() || url;
-    try {
-        const parsedUrl = new URL(normalizedUrl);
-        if (
-            parsedUrl.protocol === 'http:' &&
-            parsedUrl.hostname.startsWith('fs.') &&
-            parsedUrl.hostname.endsWith('.kugou.com')
-        ) {
-            return normalizedUrl;
-        }
-    } catch {
-        return normalizedUrl;
-    }
-
-    return toSafeRemoteUrl(normalizedUrl);
-};
+    _isElectron = typeof window !== 'undefined' && Boolean((window as unknown as { electron?: unknown }).electron)
+): string | null | undefined => toSafeRemoteUrl(url);
 
 // toSafePlaybackUrl only normalizes (http→https, drops trailing fallback URLs) and never filters the scheme;
 // script schemes and blank strings are not audio sources. Shared by the loader and the prefetch resolver.

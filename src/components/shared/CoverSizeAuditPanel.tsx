@@ -111,7 +111,7 @@ const formatMb = (bytes: number) => `${(bytes / 1048576).toFixed(1)}MB`;
 
 const CoverSizeAuditPanel: React.FC<{ isDaylight: boolean; panelClass: string }> = ({ isDaylight, panelClass }) => {
     const samples = useSyncExternalStore(subscribeToCoverSizeSamples, getCoverSizeSamples);
-    const [onlyNetease, setOnlyNetease] = useState(false);
+    const [onlyLocal, setOnlyLocal] = useState(false);
 
     // Dimensions are read only while this panel is mounted, so a session nobody is auditing never
     // pays for the probes at all. Installing here too is a safety net rather than the normal path:
@@ -125,8 +125,8 @@ const CoverSizeAuditPanel: React.FC<{ isDaylight: boolean; panelClass: string }>
     }, []);
 
     const groups = useMemo(
-        () => groupSamples(onlyNetease ? samples.filter(sample => sample.provider === 'netease') : samples),
-        [onlyNetease, samples],
+        () => groupSamples(onlyLocal ? samples.filter(sample => sample.provider === 'local') : samples),
+        [onlyLocal, samples],
     );
     // Flattened across rows: an offender is worth seeing whatever bucket it landed in.
     const ignored = useMemo(() => groups.flatMap(group => group.ignoredSamples), [groups]);
@@ -145,8 +145,8 @@ const CoverSizeAuditPanel: React.FC<{ isDaylight: boolean; panelClass: string }>
                 <div className="text-[10px] uppercase tracking-[0.16em] opacity-60">Cover Sizes</div>
                 <div className="flex items-center gap-2 text-[10px]">
                     <label className="flex items-center gap-1 opacity-70">
-                        <input type="checkbox" checked={onlyNetease} onChange={event => setOnlyNetease(event.target.checked)} />
-                        netease only
+                        <input type="checkbox" checked={onlyLocal} onChange={event => setOnlyLocal(event.target.checked)} />
+                        local only
                     </label>
                     <button type="button" className="underline opacity-70" onClick={clearCoverSizeSamples}>reset</button>
                 </div>
