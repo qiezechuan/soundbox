@@ -47,8 +47,6 @@ https://omarchyplugins.com/plugin.html?id=lia.folia-lyrics
 
 <img width="2560" height="51" alt="image" src="https://github.com/user-attachments/assets/87cb8db0-ef00-4382-9eb3-fa7696e4f6ff" />
 
-
-
 ### Hyprland / Wayland 遥控窗
 
 桌面端的外部遥控窗会作为主窗口的伴随窗口打开，并使用稳定窗口标题 `Folia Remote`。
@@ -97,11 +95,11 @@ windowrule {
 
 ### 后端 API
 
-本项目依赖 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) 提供音乐相关后端服务。
+本分支（soundbox）已剥离全部在线音源，不再需要部署任何第三方音乐 API 服务：
 
-如果使用前端版本的话，需要先自行部署该 API 服务。
-
-QQ 音乐是可选音源，由 npm 包 `@yakult-green-tea/qq-music-api` 提供，有两种部署形态。一是常驻 Node 进程（Docker 容器、裸 Node，或 Electron 主进程内嵌），功能最完整，支持手机 QQ 扫码、微信扫码和 QQ 音乐 App 扫码；后端 3.3.2 起 Folia 只显示一张 QQ 音乐 App 扫码的二维码，手机 QQ、微信、QQ 音乐 App 都能扫。二是 serverless：从 3.0.0 起该包提供 `./serverless` 导出，本仓库已内置 Cloudflare Workers 与 Vercel 两个平台的入口，把 `VITE_QQ_API_BASE` 填成 `/api/qq` 并配好 `QQ_SESSION_SECRET` 即可，不需要单独部署 API 实例。serverless 形态默认支持微信扫码，3.3.3 起也支持手机 QQ 扫码（走 QQ 互联的网页登录，不用长连接），且 `/getMusicPlay` 必须先登录；Cloudflare 可选地绑定 Durable Object（`QQ_QR_CHANNEL` → `QqQrChannel`），手机 QQ 扫码改走长连接，3.3.2 起还多一个 QQ 音乐 App 扫码。完整部署步骤与排错方法见 [QQ 音乐部署指南](qq-music-deployment.md)；Docker 镜像、卷和常驻服务细节见 [`deploy/docker/qq-api/README.md`](../deploy/docker/qq-api/README.md)。Electron 版在主进程内直接启动该包，不需要单独部署。Folia 锁定 3.3.6。这个版本的后端提供独立的私人 FM 接口、每日推荐历史、歌曲不喜欢、探索页首页 feed 和听歌排行。旧版本各项功能所需的最低版本见 [QQ 音乐部署指南](qq-music-deployment.md)。
+- Web 版是纯静态站点，`server/static-server.mjs` 只负责托管 `dist` 与 SPA 回退；
+- 可选的 `backend` 容器只提供 AI 主题生成与歌词分词（`/api/generate-theme`、`/api/generate-theme_openai`、`/api/segment-lyrics`）；
+- 完整部署栈（gateway、backend、sync-server）见 [`deploy/docker/`](../deploy/docker/)。
 
 ### AI 能力
 
@@ -134,7 +132,7 @@ GET http://127.0.0.1:32109/v1/lyric
 
 如果你希望快速上线 Web 版本，可以直接通过下方入口创建 Vercel 项目：
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/chthollyphile/folia-major)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/qiezechuan/soundbox)
 
 部署完成后，请在 Vercel 项目设置中补齐环境变量。
 
@@ -168,11 +166,6 @@ vercel env pull .env.local
 
 | 变量名 | 描述 | 是否必需 |
 | --- | --- | --- |
-| `VITE_NETEASE_API_BASE` | 网易云音乐 API 实例地址 | 是 |
-| `VITE_KUGOU_API_BASE` | Web 版的 KuGouMusicApi 实例地址；Electron 不使用此项 | 否，默认留空 |
-| `VITE_QQ_API_BASE` | QQ 音乐 API 实例地址；Cloudflare / Vercel 上可填 `/api/qq` 用本仓库内置的 serverless 入口；留空时 QQ 入口可见但不可用 | 否，默认留空 |
-| `QQ_SESSION_SECRET` | serverless 形态下加密登录态用的服务端密钥，**不加 `VITE_` 前缀**；未设置时 QQ 登录路由回 501，曲库路由仍可用 | 用 `/api/qq` 时需要 |
-| `QQ_SESSION_SECRET_PREVIOUS` | 轮换 `QQ_SESSION_SECRET` 时用来验证旧令牌，避免把所有人一次性登出 | 否 |
 | `VITE_AI_PROVIDER` | AI 提供商，`google` 或 `openai` | 是 |
 | `GEMINI_API_KEY` | Gemini API Key | 使用 Gemini 时需要 |
 | `OPENAI_API_KEY` | OpenAI 兼容 API Key | 使用 OpenAI兼容接口 时需要 |
@@ -185,43 +178,15 @@ vercel env pull .env.local
 Gemini 示例：
 
 ```env
-VITE_NETEASE_API_BASE=http://localhost:3000
-VITE_KUGOU_API_BASE=
 VITE_AI_PROVIDER=google
 GEMINI_API_KEY=your_google_gemini_api_key
 ```
 
-Web 版要使用酷狗时，需要自行部署 [KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi) 并填写 `VITE_KUGOU_API_BASE`。该变量没有默认公共实例；开发调试时可在 `.env.local` 中临时指向调试服务。Electron 版在主进程中直接调用内置的 KuGouMusicApi Node 模块，不会再启动一个酷狗 HTTP 服务。
-
-Electron 的酷狗登录与账号刷新日志位于 `%APPDATA%\Folia\logs\kugou-provider.log`。日志只记录请求阶段、状态、字段名和错误摘要，token、Cookie、userid、dfid 会被脱敏。
-
-本机同时验收 Folia、网易云扫码和 QQ 扫码时，Vite 使用 `3000`，因此网易云 API 应改用 `3300`，QQ API 使用 `3200`。在 `folia-major/.env.local` 设置：
-
-```env
-VITE_NETEASE_API_BASE=http://localhost:3300
-VITE_QQ_API_BASE=http://localhost:3200
-```
-
-然后分别打开三个 PowerShell 窗口并保持运行：
-
-```powershell
-# qq-music-api repo
-$env:PORT = '3200'
-npm start
-
-# folia-major repo：网易云 API
-npx cross-env PORT=3300 api
-
-# folia-major repo：前端
-npm run dev
-```
-
-修改 `.env.local` 后必须重启 Vite。关闭对应窗口或按 `Ctrl+C` 会停止服务。
+修改 `.env.local` 后必须重启 Vite。
 
 OpenAI 兼容接口示例：
 
 ```env
-VITE_NETEASE_API_BASE=http://localhost:3000
 VITE_AI_PROVIDER=openai
 OPENAI_API_KEY=your_api_key
 OPENAI_API_URL=https://api.deepseek.com
@@ -232,7 +197,6 @@ OPENAI_API_TEMPERATURE=0.7
 如果你使用的是 OpenAI 官方接口，也可以这样写（OpenAI 不发温度，`OPENAI_API_TEMPERATURE` 不用填）：
 
 ```env
-VITE_NETEASE_API_BASE=http://localhost:3000
 VITE_AI_PROVIDER=openai
 OPENAI_API_KEY=your_api_key
 OPENAI_API_URL=https://api.openai.com/v1

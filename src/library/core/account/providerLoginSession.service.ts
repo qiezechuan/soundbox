@@ -198,7 +198,7 @@ export interface ProviderLoginSession {
     /**
      * 停轮询、清计时器、不再给在途的登录请求计时。
      * `cancelSession: false` 时**不**向后端发 keyed 取消：关登录窗走这条（服务端会让未扫过的旧码被下一次登录接管，
-     * 见 deploy/docker/README.md:106、qq-api/README.md:190-195）。显式退出登录不在本服务里，它走自己的退场路径。
+     * 平台侧会让未扫过的旧码被下一次登录接管）。显式退出登录不在本服务里，它走自己的退场路径。
      */
     stop(options?: { cancelSession?: boolean }): void;
     /** 在浏览器里确认的登录：再打开一次登录的页面。回 false 表示没打开（或者此刻不能打开）。 */
@@ -607,7 +607,7 @@ export const createProviderLoginSession = (deps: ProviderLoginSessionDeps): Prov
 
     const handlePollResult = async (round: RoundState, key: string, result: LoginState): Promise<void> => {
         // 判断 429 要用「上一轮」的结果：先取出上一轮的值，再更新本轮标记。
-        // 502 = 装置注册 / 建码失败，平台随后常按设计转 429（qq-api/README.md:192-193）；
+        // 502 = 装置注册 / 建码失败，平台随后常按设计转 429；
         // 这是区分 A 型（上游限流）与 B 型（适配层自产退避）的唯一线索，不做任何额外请求。
         const previousPollWas502 = round.lastPollWas502;
         round.lastPollWas502 = result.state === 'error' && result.failure?.httpStatus === 502;
