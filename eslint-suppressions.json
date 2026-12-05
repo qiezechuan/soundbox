@@ -110,11 +110,6 @@
       "count": 1
     }
   },
-  "deploy/docker/scripts/patch-music-api-client-ip.mjs": {
-    "@stylistic/indent": {
-      "count": 12
-    }
-  },
   "dev/beat-this-wgsl/coexist-worker.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
