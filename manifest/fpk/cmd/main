@@ -34,26 +34,40 @@ user_visible_error() {
 #   3) 兜底默认值
 # run-as=package 时应用用户对 NAS 上的个人目录默认没有读权限，必须由用户在应用设置里授权，
 # 授权后的路径会出现在 TRIM_DATA_ACCESSIBLE_PATHS 里，这里据此做一次自动纠偏。
+has_audio() {
+    find "$1" -maxdepth 2 \( -iname '*.mp3' -o -iname '*.flac' -o -iname '*.m4a' -o -iname '*.aac' \
+        -o -iname '*.ogg' -o -iname '*.wav' -o -iname '*.wma' -o -iname '*.ape' \) -print -quit 2>/dev/null | grep -q .
+}
+
 resolve_music_root() {
     local configured="$1"
     if [ -d "$configured" ] && [ -r "$configured" ]; then
         printf '%s' "$configured"
         return 0
     fi
-    local accessible="${TRIM_DATA_ACCESSIBLE_PATHS:-}"
-    local candidate=""
+    # 飞牛「应用设置 → 访问权限」里授权给本应用的目录，平台以 ':' 分隔注入
+    local accessible="${TRIM_DATA_ACCESSIBLE_PATHS:-${TRIM_DATA_SHARE_PATHS:-}}"
+    local candidate="" fallback=""
     local old_ifs="$IFS"
     IFS=':'
     for candidate in $accessible; do
         [ -n "$candidate" ] || continue
-        if [ -d "$candidate" ] && [ -r "$candidate" ]; then
-            log "配置目录 ${configured} 不可读，改用已授权目录 ${candidate}"
+        [ -d "$candidate" ] && [ -r "$candidate" ] || continue
+        # 已授权目录里优先挑真正装了音乐的（授权整卷的情况很常见，直接取第一个会扫空）
+        if has_audio "$candidate"; then
+            log "配置目录 ${configured} 不可读，改用已授权且有音频的目录 ${candidate}"
             IFS="$old_ifs"
             printf '%s' "$candidate"
             return 0
         fi
+        [ -n "$fallback" ] || fallback="$candidate"
     done
     IFS="$old_ifs"
+    if [ -n "$fallback" ]; then
+        log "配置目录 ${configured} 不可读，改用已授权目录 ${fallback}"
+        printf '%s' "$fallback"
+        return 0
+    fi
     printf '%s' "$configured"
 }
 

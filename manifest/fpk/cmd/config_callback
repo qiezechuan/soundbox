@@ -22,10 +22,38 @@ strip_slash() {
     printf '%s' "$v"
 }
 
+# 用户在「应用设置 → 可访问文件 → ＋添加」里点选授权的文件夹（平台以 ':' 分隔注入），
+# 现在安装向导不再让用户粘贴路径，这里以这份授权列表为唯一路径来源。
+authorized_root() {
+    local p="" old_ifs="$IFS"
+    IFS=':'
+    for p in ${TRIM_DATA_ACCESSIBLE_PATHS:-${TRIM_DATA_SHARE_PATHS:-}}; do
+        [ -n "$p" ] || continue
+        if [ -d "$p" ] && [ -r "$p" ]; then
+            IFS="$old_ifs"
+            printf '%s' "$p"
+            return 0
+        fi
+    done
+    IFS="$old_ifs"
+    printf '%s' ""
+}
+
 old_root="$(sed -n 's/^MUSIC_ROOT=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
 old_port="$(sed -n 's/^PORT=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
 [ -n "$old_root" ] || old_root="$DEFAULT_MUSIC_ROOT"
 [ -n "$old_port" ] || old_port="$DEFAULT_PORT"
+
+# 旧目录读不到、而用户刚在面板授权了新文件夹 → 自动切过去（点选即生效，不用手改配置）
+root_fixed=0
+if [ ! -r "$old_root" ]; then
+    auth_root="$(strip_slash "$(authorized_root)")"
+    if [ -n "$auth_root" ] && [ "$auth_root" != "$old_root" ]; then
+        log "原音乐目录 ${old_root} 不可读，改用面板授权目录 ${auth_root}"
+        old_root="$auth_root"
+        root_fixed=1
+    fi
+fi
 
 new_root="$(strip_slash "${wizard_music_root:-${music_root:-${MUSIC_ROOT:-}}}")"
 new_port="${wizard_port:-${port:-${PORT:-}}}"
@@ -37,8 +65,8 @@ if [ -n "$new_port" ] && { [ "$new_port" -lt 1024 ] || [ "$new_port" -gt 65535 ]
     new_port=""
 fi
 
-# 一个字段都没传就什么都不做，避免误清用户设置
-if [ -z "$new_root" ] && [ -z "$new_port" ]; then
+# 一个字段都没传就什么都不做，避免误清用户设置；但面板刚授权新目录的纠偏要照常落盘
+if [ -z "$new_root" ] && [ -z "$new_port" ] && [ "$root_fixed" != "1" ]; then
     log "未收到 wizard_music_root / wizard_port，配置不变"
     exit 0
 fi

@@ -22,9 +22,28 @@ strip_slash() {
     printf '%s' "$v"
 }
 
+# 用户在「应用设置 → 可访问文件 → ＋添加」里点选授权的文件夹，平台以 ':' 分隔注入。
+# 现在安装向导不再让用户粘贴路径，所以优先用这份授权列表作为默认音乐目录。
+authorized_root() {
+    local p="" old_ifs="$IFS"
+    IFS=':'
+    for p in ${TRIM_DATA_ACCESSIBLE_PATHS:-${TRIM_DATA_SHARE_PATHS:-}}; do
+        [ -n "$p" ] || continue
+        if [ -d "$p" ] && [ -r "$p" ]; then
+            IFS="$old_ifs"
+            printf '%s' "$p"
+            return 0
+        fi
+    done
+    IFS="$old_ifs"
+    printf '%s' ""
+}
+
 # ---------- 音乐目录 ----------
 # 兼容历史字段名 music_root / MUSIC_ROOT，避免旧包或手工调用时丢配置
 MUSIC_ROOT_VALUE="$(strip_slash "${wizard_music_root:-${music_root:-${MUSIC_ROOT:-}}}")"
+# 向导不再填路径 → 回落到用户在应用设置里点选授权的文件夹 → 再回落到默认值
+[ -n "$MUSIC_ROOT_VALUE" ] || MUSIC_ROOT_VALUE="$(strip_slash "$(authorized_root)")"
 [ -n "$MUSIC_ROOT_VALUE" ] || MUSIC_ROOT_VALUE="$DEFAULT_MUSIC_ROOT"
 
 # ---------- 端口 ----------
@@ -48,6 +67,14 @@ if [ -f "$CONF_FILE" ]; then
     [ -n "${wizard_port:-}" ] && old_port="$PORT_VALUE"
     [ -n "$old_root" ] || old_root="$DEFAULT_MUSIC_ROOT"
     [ -n "$old_port" ] || old_port="$DEFAULT_PORT"
+    # 重装/升级时旧目录已不可读、而用户在面板授权过文件夹 → 直接切到授权目录
+    if [ ! -r "$old_root" ]; then
+        auth_root="$(strip_slash "$(authorized_root)")"
+        if [ -n "$auth_root" ] && [ "$auth_root" != "$old_root" ]; then
+            log "原音乐目录 ${old_root} 不可读，改用面板授权目录 ${auth_root}"
+            old_root="$auth_root"
+        fi
+    fi
     MUSIC_ROOT_VALUE="$old_root"
     PORT_VALUE="$old_port"
 fi

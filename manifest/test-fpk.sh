@@ -65,11 +65,21 @@ done
 [ -f "$STAGE/shell/ICON.PNG" ] && [ -f "$STAGE/shell/ICON_256.PNG" ] \
     && ok "包根目录 ICON.PNG / ICON_256.PNG 存在" || bad "包根目录缺应用图标"
 
-# --- 向导声明：字段名必须是 wizard_ 前缀，避免与系统变量冲突 --------------------
+# --- 向导声明：不给用户填音乐路径（改为面板点选授权），只保留端口字段 ----------
 for wiz in install config; do
     grep -q '"wizard_music_root"' "$STAGE/shell/wizard/${wiz}" 2>/dev/null \
-        && ok "wizard/${wiz} 字段为 wizard_music_root" || bad "wizard/${wiz} 未使用 wizard_music_root 字段"
+        && bad "wizard/${wiz} 仍要求用户手动填音乐路径" || ok "wizard/${wiz} 不再要求粘贴音乐路径"
+    grep -q '"wizard_port"' "$STAGE/shell/wizard/${wiz}" 2>/dev/null \
+        && ok "wizard/${wiz} 含 wizard_port 字段" || bad "wizard/${wiz} 缺 wizard_port 字段"
+    grep -q '可访问文件' "$STAGE/shell/wizard/${wiz}" 2>/dev/null \
+        && ok "wizard/${wiz} 已引导到「可访问文件」点选文件夹" || bad "wizard/${wiz} 缺可访问文件引导文案"
 done
+
+# --- 授权目录识别：TRIM_DATA_ACCESSIBLE_PATHS 有授权时应覆盖不可读的配置路径 ---
+grep -q 'TRIM_DATA_ACCESSIBLE_PATHS' "$STAGE/cmd/main" \
+    && ok "cmd/main 会读取面板授权的文件夹列表" || bad "cmd/main 未读取 TRIM_DATA_ACCESSIBLE_PATHS"
+grep -q 'authorized_root' "$STAGE/cmd/install_callback" \
+    && ok "install_callback 会回落到面板授权目录" || bad "install_callback 未处理面板授权目录"
 
 # --- 测试曲库：没有现成就现造两个 wav，保证扫描链路真有东西可读 -----------------
 if [ -z "$MUSIC_ROOT" ]; then
