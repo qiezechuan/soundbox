@@ -108,7 +108,7 @@ const provider: OnlineMusicProvider = {
         getAudioSource: async (_song, quality) => {
             asked += 1;
             if (!reachable) throw new Error('offline');
-            return { url: `http://m1.music.126.net/a-${quality}.mp3`, fetchedAt: 1, quality, ...(previewOnly ? { preview: true } : {}) };
+            return { url: `http://nas.test/a-${quality}.mp3`, fetchedAt: 1, quality, ...(previewOnly ? { preview: true } : {}) };
         },
     },
 };
@@ -159,28 +159,28 @@ describe('a cached song and the quality option', () => {
     it('plays a file of the new level, not the copy, once the option has moved', async () => {
         await cachePlayedTrackAssets(song, await play('standard'));
 
-        expect(await play('high')).toBe('https://m1.music.126.net/a-high.mp3');
+        expect(await play('high')).toBe('http://nas.test/a-high.mp3');
     });
 
     it('holds the new level after the song has been played to its end at it', async () => {
         await cachePlayedTrackAssets(song, await play('standard'));
         await cachePlayedTrackAssets(song, await play('high'));
 
-        expect(await savedBytes()).toBe('https://m1.music.126.net/a-high.mp3');
+        expect(await savedBytes()).toBe('http://nas.test/a-high.mp3');
         expect(await play('high')).toBe('blob:cached-copy');
-        expect(await play('standard')).toBe('https://m1.music.126.net/a-standard.mp3');
+        expect(await play('standard')).toBe('http://nas.test/a-standard.mp3');
     });
 
     // A provider may answer a song with less than the song (a preview clip of a members-only one),
     // and the URL plays as it comes. The whole song saved earlier must not be lost to the clip.
     it('keeps the copy when the file of the new level is a clip of the song', async () => {
         await cachePlayedTrackAssets(song, await play('standard'));
-        shareOf.set('https://m1.music.126.net/a-high.mp3', 0.15);
+        shareOf.set('http://nas.test/a-high.mp3', 0.15);
         await cachePlayedTrackAssets(song, await play('high'));
 
-        expect(await savedBytes()).toBe('https://m1.music.126.net/a-standard.mp3');
+        expect(await savedBytes()).toBe('http://nas.test/a-standard.mp3');
         expect(await play('standard')).toBe('blob:cached-copy');
-        expect(await play('high')).toBe('https://m1.music.126.net/a-high.mp3');
+        expect(await play('high')).toBe('http://nas.test/a-high.mp3');
     });
 
     // The new file must not be left under the old level's name: it would play as 'standard'.
@@ -190,7 +190,7 @@ describe('a cached song and the quality option', () => {
         levelWritesFail = true;
         await cachePlayedTrackAssets(song, playing);
 
-        expect(await savedBytes()).toBe('https://m1.music.126.net/a-high.mp3');
+        expect(await savedBytes()).toBe('http://nas.test/a-high.mp3');
         expect(await play('high')).toBe('blob:cached-copy');
         expect(await play('standard')).toBe('blob:cached-copy');
     });
@@ -203,8 +203,8 @@ describe('a cached song and the quality option', () => {
         await play('high');
         await cachePlayedTrackAssets(song, playing);
 
-        expect(await savedBytes()).toBe('https://m1.music.126.net/a-standard.mp3');
-        expect(await play('high')).toBe('https://m1.music.126.net/a-high.mp3');
+        expect(await savedBytes()).toBe('http://nas.test/a-standard.mp3');
+        expect(await play('high')).toBe('http://nas.test/a-high.mp3');
         expect(await play('standard')).toBe('blob:cached-copy');
     });
 
@@ -268,7 +268,7 @@ describe('a preview clip and the media cache', () => {
         clearPrefetchRuntime();
         previewOnly = true;
         const clip = await load();
-        expect(clip).toMatchObject({ audioSrc: 'https://m1.music.126.net/a-high.mp3', preview: true });
+        expect(clip).toMatchObject({ audioSrc: 'http://nas.test/a-high.mp3', preview: true });
         await cachePlayedTrackAssets(song, clip.audioSrc);
         expect(audio.has(audioKey)).toBe(false);
 
@@ -277,7 +277,7 @@ describe('a preview clip and the media cache', () => {
         const whole = await load();
         expect(whole.preview).toBe(false);
         await cachePlayedTrackAssets(song, whole.audioSrc);
-        expect(await savedBytes()).toBe('https://m1.music.126.net/a-high.mp3');
+        expect(await savedBytes()).toBe('http://nas.test/a-high.mp3');
     });
 
     // The URL the prefetch pass holds is played without asking the provider again: the mark has to
@@ -287,7 +287,7 @@ describe('a preview clip and the media cache', () => {
         previewOnly = true;
         await load();
         const prefetched = getPrefetchedData(song, 'high');
-        expect(prefetched?.audioUrl).toBe('https://m1.music.126.net/a-high.mp3');
+        expect(prefetched?.audioUrl).toBe('http://nas.test/a-high.mp3');
 
         expect(await load(prefetched)).toMatchObject({ audioSrc: prefetched!.audioUrl, preview: true });
         expect(asked).toBe(1);
@@ -301,7 +301,7 @@ describe('a preview clip and the media cache', () => {
         store.set(levelKey, 'high');
         shareOf.set('a clip kept as the song', 0.15);
 
-        expect((await load()).audioSrc).toBe('https://m1.music.126.net/a-high.mp3');
+        expect((await load()).audioSrc).toBe('http://nas.test/a-high.mp3');
         expect(audio.has(audioKey)).toBe(false);
         expect(store.has(levelKey)).toBe(false);
         expect(console.log).toHaveBeenCalledWith('[Cache] Copy of "Song" deleted: it is shorter than half the song: play length 30.0s, stated length 200.0s');
@@ -315,7 +315,7 @@ describe('a preview clip and the media cache', () => {
         shareOf.set('a clip kept as the song', 0.15);
         deleteFails = true;
         try {
-            expect((await load()).audioSrc).toBe('https://m1.music.126.net/a-high.mp3');
+            expect((await load()).audioSrc).toBe('http://nas.test/a-high.mp3');
         } finally {
             deleteFails = false;
         }
@@ -348,7 +348,7 @@ describe('a preview clip and the media cache', () => {
             store.set(levelKey, 'high');
         });
         try {
-            expect((await load()).audioSrc).toBe('https://m1.music.126.net/a-high.mp3');
+            expect((await load()).audioSrc).toBe('http://nas.test/a-high.mp3');
         } finally {
             whileReading.clear();
         }

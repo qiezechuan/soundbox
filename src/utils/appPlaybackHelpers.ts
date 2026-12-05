@@ -71,7 +71,7 @@ export const toSafePlaybackUrl = (
     _isElectron = typeof window !== 'undefined' && Boolean((window as unknown as { electron?: unknown }).electron)
 ): string | null | undefined => toSafeRemoteUrl(url);
 
-// toSafePlaybackUrl only normalizes (http→https, drops trailing fallback URLs) and never filters the scheme;
+// toSafePlaybackUrl keeps the first of a comma-joined candidate list and never filters the scheme;
 // script schemes and blank strings are not audio sources. Shared by the loader and the prefetch resolver.
 const NON_MEDIA_URL_SCHEME = /^\s*(javascript|vbscript):/i;
 

@@ -4,13 +4,13 @@ import { sameArtwork, standInHandoverKind } from '@/library/suites/grid/transiti
 // test/unit/collectionOpenMorph/standInHandover.test.ts
 
 describe('sameArtwork', () => {
-    it('takes a NetEase cover at two sizes, from two of its hosts, for one picture', () => {
+    // soundbox 不再按平台主机名改写封面地址：平台封面的两种尺寸就是两张图，只有本来同一个地址才算一张。
+    it('does not fold two provider cover URLs into one picture', () => {
         const cover = 'https://p1.music.126.net/6y-UleORITEDbvrOLV0Q8A==/5639395138885805.jpg';
-        expect(sameArtwork(`${cover}?param=300y300`, `${cover}?param=512y512`)).toBe(true);
-        expect(sameArtwork(cover, `${cover}?param=512y512`)).toBe(true);
-        expect(sameArtwork(`${cover}?param=300y300`, `${cover.replace('p1.', 'p2.')}?param=512y512`)).toBe(true);
-        expect(sameArtwork(cover.replace('https:', 'http:'), `${cover}?param=512y512`)).toBe(true);
-        expect(sameArtwork(`${cover}?param=300y300`, 'https://p1.music.126.net/6y-UleORITEDbvrOLV0Q8A==/109951163.jpg?param=300y300')).toBe(false);
+        expect(sameArtwork(`${cover}?param=300y300`, `${cover}?param=512y512`)).toBe(false);
+        expect(sameArtwork(cover, `${cover}?param=512y512`)).toBe(false);
+        expect(sameArtwork(`${cover}?param=300y300`, `${cover}?param=300y300`)).toBe(true);
+        expect(sameArtwork('https://imge.kugou.com/stdmusic/150/20200101/abc.jpg', 'https://imge.kugou.com/stdmusic/512/20200101/abc.jpg')).toBe(false);
     });
 
     it('takes a YouTube Music cover with any size ending for one picture', () => {
@@ -28,12 +28,13 @@ describe('sameArtwork', () => {
         expect(sameArtwork('https://i.ytimg.com/vi/m9SMT5ipbxk/hqdefault.jpg', 'https://i.ytimg.com/vi/ZRtdQ81jPUQ/hqdefault.jpg')).toBe(false);
     });
 
-    it('knows the size parts of the other providers the app resizes for', () => {
-        expect(sameArtwork('https://y.gtimg.cn/music/photo_new/T002R300x300M000003abc.jpg', 'https://y.gtimg.cn/music/photo_new/T002R800x800M000003abc.jpg')).toBe(true);
-        expect(sameArtwork('https://imge.kugou.com/stdmusic/150/20200101/abc.jpg', 'https://imge.kugou.com/stdmusic/512/20200101/abc.jpg')).toBe(true);
+    it('knows the size parts of the sizes the app itself asks for', () => {
+        // 本地与 Navidrome/folia-cover 的封面由应用自己带 size 参数，仍是同一张图。
         expect(sameArtwork('https://music.example/rest/getCoverArt?id=al-7&size=300', 'https://music.example/rest/getCoverArt?id=al-7&size=512')).toBe(true);
         expect(sameArtwork('https://music.example/rest/getCoverArt?id=al-7&size=300', 'https://music.example/rest/getCoverArt?id=al-8&size=300')).toBe(false);
         expect(sameArtwork('folia-cover://local/abc?size=512', 'folia-cover://local/abc?size=1024')).toBe(true);
+        // 平台自己的固定尺寸路径不再被折叠。
+        expect(sameArtwork('https://y.gtimg.cn/music/photo_new/T002R300x300M000003abc.jpg', 'https://y.gtimg.cn/music/photo_new/T002R800x800M000003abc.jpg')).toBe(false);
     });
 
     it('compares a data URI whole', () => {

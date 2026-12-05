@@ -14,7 +14,7 @@ export default {
     summaryKey: 'ponder.summaries.panel_account_tab',
     hoverSelector: '[data-ponder-panel-tab-button="account"]',
     priority: 1,
-    relatedTargetIds: [...sidePanelTabRelatedIds('panel-account-tab'), 'sign-in'],
+    relatedTargetIds: [...sidePanelTabRelatedIds('panel-account-tab')],
     scenes: [
         sidePanelTabScene('panel-account-tab', 'ponder.scenes.sidePanelAccountTab', 'account-tab', 'account', ['ponder.captions.sidePanel.accountTab', 'ponder.captions.sidePanel.accountTabDetail']),
     ],

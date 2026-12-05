@@ -7,26 +7,25 @@ import {
 // test/unit/lyrics/sourcePriority.test.ts
 
 describe('lyric source priority', () => {
-    it('defaults to QQ and retains every fallback exactly once', () => {
-        expect(buildLyricSourceOrder()).toEqual(['qq', 'netease', 'amll', 'kugou', 'qishui', 'spotify', 'appleMusic']);
-        expect(buildLyricSourceOrder('kugou')).toEqual(['kugou', 'netease', 'amll', 'qq', 'qishui', 'spotify', 'appleMusic']);
-        expect(buildLyricSourceOrder('netease')).toEqual(['netease', 'amll', 'qq', 'kugou', 'qishui', 'spotify', 'appleMusic']);
+    it('defaults to AMLL DB and retains every fallback exactly once', () => {
+        // soundbox 只剩 AMLL DB 一个歌词源，所以它既是默认也是首选。
+        expect(buildLyricSourceOrder()).toEqual(['amll', 'netease', 'qq', 'kugou', 'qishui', 'spotify', 'appleMusic']);
         expect(buildLyricSourceOrder('amll')).toEqual(['amll', 'netease', 'qq', 'kugou', 'qishui', 'spotify', 'appleMusic']);
-        expect(buildLyricSourceOrder('spotify')).toEqual(['spotify', 'netease', 'amll', 'qq', 'kugou', 'qishui', 'appleMusic']);
-        expect(buildLyricSourceOrder('qishui')).toEqual(['qishui', 'netease', 'amll', 'qq', 'kugou', 'spotify', 'appleMusic']);
+        expect(buildLyricSourceOrder('qq')).toEqual(['qq', 'netease', 'amll', 'kugou', 'qishui', 'spotify', 'appleMusic']);
+        expect(buildLyricSourceOrder('netease')).toEqual(['netease', 'amll', 'qq', 'kugou', 'qishui', 'spotify', 'appleMusic']);
     });
 
-    it('migrates missing, invalid, and legacy NetEase preferences to QQ', () => {
-        expect(migratePreferredLyricSource(null, null)).toBe('qq');
-        expect(migratePreferredLyricSource(null, 'netease')).toBe('qq');
-        expect(migratePreferredLyricSource(null, 'invalid')).toBe('qq');
-        expect(migratePreferredLyricSource('invalid', 'kugou')).toBe('qq');
+    it('migrates missing, invalid, and legacy platform preferences to AMLL DB', () => {
+        expect(migratePreferredLyricSource(null, null)).toBe('amll');
+        expect(migratePreferredLyricSource(null, 'netease')).toBe('amll');
+        expect(migratePreferredLyricSource(null, 'invalid')).toBe('amll');
+        expect(migratePreferredLyricSource('invalid', 'kugou')).toBe('amll');
+        expect(migratePreferredLyricSource(null, 'qq')).toBe('amll');
     });
 
-    it('preserves other legacy values and trusts the versioned preference thereafter', () => {
-        expect(migratePreferredLyricSource(null, 'amll')).toBe('amll');
-        expect(migratePreferredLyricSource(null, 'qq')).toBe('qq');
-        expect(migratePreferredLyricSource(null, 'kugou')).toBe('kugou');
+    it('trusts the versioned preference thereafter', () => {
+        expect(migratePreferredLyricSource('amll', null)).toBe('amll');
         expect(migratePreferredLyricSource('netease', 'qq')).toBe('netease');
+        expect(migratePreferredLyricSource('qq', 'amll')).toBe('qq');
     });
 });

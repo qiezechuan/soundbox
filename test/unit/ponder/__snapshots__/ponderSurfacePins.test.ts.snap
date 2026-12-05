@@ -45,7 +45,6 @@ exports[`the stand-ins as recorded before the size table was split > every kind 
   "scratchpad": "99112 326f29866e1b58d4",
   "settings-page": "10816 8b59c7ff32f881ba",
   "side-panel": "90539 17ded908eef3af84",
-  "sign-in": "22287 3a6d159ab6636611",
   "slot-picker": "8336 e0f48924b9b00003",
   "theme-park": "13229 0a1fdbf63120ea5f",
   "theme-settings": "9859 f51bd64ed1e0376b",
@@ -6108,90 +6107,6 @@ exports[`the stand-ins as recorded before the size table was split > every size 
       "width": 0.17,
     },
   },
-  "SIGN_IN_GEOMETRY": {
-    "homeButton": {
-      "height": 0.064,
-      "left": 0.442,
-      "top": 0.526,
-      "width": 0.116,
-    },
-    "pill": {
-      "bottom": 0.027,
-      "height": 0.07,
-      "right": 0.017,
-      "width": 0.088,
-    },
-    "prompt": {
-      "height": 0.04,
-      "left": 0.39,
-      "top": 0.46,
-      "width": 0.22,
-    },
-    "title": {
-      "height": 0.03,
-      "left": 0.42,
-      "top": 0.415,
-      "width": 0.16,
-    },
-    "window": {
-      "height": 0.467,
-      "left": 0.232,
-      "top": 0.267,
-      "width": 0.536,
-    },
-  },
-  "SIGN_IN_ROW_COUNT": 6,
-  "SIGN_IN_SIGNED_IN_ROW": 1,
-  "SIGN_IN_WINDOW": {
-    "account": {
-      "height": 0.476,
-      "left": 0.306,
-      "right": 0.031,
-      "top": 0.31,
-    },
-    "actions": {
-      "height": 0.077,
-      "left": 0.596,
-      "top": 0.71,
-      "width": 0.262,
-    },
-    "close": {
-      "right": 0.03,
-      "square": true,
-      "top": 0.052,
-      "width": 0.026,
-    },
-    "column": {
-      "height": 1,
-      "left": 0,
-      "top": 0,
-      "width": 0.275,
-    },
-    "message": {
-      "height": 0.2,
-      "left": 0.596,
-      "right": 0.031,
-      "top": 0.33,
-    },
-    "steps": {
-      "height": 0.068,
-      "right": 0.031,
-      "top": 0.72,
-      "width": 0.172,
-    },
-    "tile": {
-      "left": 0.306,
-      "square": true,
-      "top": 0.31,
-      "width": 0.259,
-    },
-    "title": {
-      "height": 0.062,
-      "left": 0.306,
-      "top": 0.045,
-      "width": 0.24,
-    },
-  },
   "TAB_SWITCH_CARDS": [
     {
       "height": 0.29,
@@ -6676,7 +6591,6 @@ exports[`the stand-ins as recorded before the size table was split > every size 
   "scratchpadGroupHeaderRect": "(function)",
   "scratchpadRowActionsRect": "(function)",
   "scratchpadRowRect": "(function)",
-  "signInRowRect": "(function)",
   "visPanelRowRect": "(function)",
   "visStyleTileRect": "(function)",
 }

@@ -1,0 +1,15 @@
+{
+  "//": "ci/checkOffline.ts 的放行名单。每条必须写清 file（仓库相对路径，* 结尾表示该目录下任意文件）、match（命中的原文，精确匹配）和 reason（为什么这里出现是合规的）。缺 reason 门禁直接报错。",
+  "allow": [
+    {
+      "file": "src/utils/lyrics/parserCore.ts",
+      "match": "music.apple.com",
+      "reason": "ITUNES_TTML_NAMESPACE 是 Apple 逐字歌词 TTML 的 XML 命名空间标识（http://music.apple.com/lyric-ttml-internal），只用来认格式，不会发起任何请求。"
+    },
+    {
+      "file": "dist/*",
+      "match": "music.apple.com",
+      "reason": "同上，parserCore 的 TTML 命名空间常量被打进产物；它是格式标识，不是可取流的地址。"
+    }
+  ]
+}

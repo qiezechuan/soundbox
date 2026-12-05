@@ -10,7 +10,6 @@ import { PLAYER_BOTTOM_BAR_BASE_OFFSET_PX } from '../../src/utils/playerBottomBa
 import { PlayerState } from '../../src/types';
 import type { PlayerControlSlotActionId } from '../../src/components/floating-player/playerControlSlotActions';
 import { GridListSearchButton } from '../../src/components/shared/GridListSearchButton';
-import SwitcherPill from '../../src/components/login/SwitcherPill';
 import type { ProbeDefinition } from './definition';
 import { probeAccountController } from './probeAccountController';
 // dev/probes/playerBottomBar.probe.tsx
@@ -138,7 +137,6 @@ const PlayerBottomBarProbe: React.FC = () => {
                 searchTitle="Probe search"
                 onOpenList={() => { }}
             />
-            <SwitcherPill account={PILL_ACCOUNT} onBackToPlayer={() => { }} />
         </div>
     );
 };

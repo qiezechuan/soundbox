@@ -96,9 +96,11 @@ describe('main-process window rebuilds and the playback handoff', () => {
         expect(carry).toBeGreaterThan(-1);
         expect(pause).toBeGreaterThan(carry);
         expect(recreate.slice(carry, pause)).toContain('!windowPlaybackHandoffStore.peek()');
+        // soundbox：窗口外的外部播放器（Apple Music / Spotify）随在线层一起去掉了，
+        // pauseExternalPlayersNobodyFollows 现在只留交接本身，没有播放器可暂停。
         const pauser = functionBody('pauseExternalPlayersNobodyFollows');
-        expect(pauser).toContain('appleMusicClient.pauseIfRunning()');
-        expect(pauser).toContain('spotifyApiBridge.pauseSoloist()');
+        expect(pauser).not.toContain('appleMusicClient');
+        expect(pauser).not.toContain('spotifyApiBridge');
     });
 
     it('passes on what the replaced window read when it never answered', () => {

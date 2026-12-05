@@ -63,7 +63,6 @@ import { personalFmEndingsSoFar } from '../personalFmEndings';
 import { loadOnlineSongAudio } from '../source/songAudioSource';
 import { onlineFailureToast } from '../source/onlineFailureToast';
 import { offersRetry, onlineFailureOf, stopsPlayback, type OnlineFailure } from '../../../../services/onlineMusic/failure/onlineFailureCase';
-import { openLoginWindow } from '../../../login/loginWindowStore';
 import { announceQueueEnd } from '../../../scenes/engine/queueEnd';
 import { useTranslation } from 'react-i18next';
 import { currentTime } from '../../../../stores/motionSignals';
@@ -199,35 +198,13 @@ const pauseWhatIsSounding = (audio: HTMLAudioElement | null) => {
     if (isExternalRoute()) yieldExternalPlayback('the song stops');
 };
 
-// A sign-in that has run out comes with the button that opens the sign-in window for that platform.
-// An account the platform will not play for, where the platform has a setup checklist (another way to
-// play, for one), comes with the button that opens that checklist; so does a source not set up yet.
+// soundbox：纯本地曲库播放器，没有在线平台可登录，也没有平台的配置清单可打开。
+// 失败提示只说明原因，不再附带「去登录 / 打开配置清单」的按钮。
 const withSignInAction = (
-    shown: OnlineFailure,
+    _shown: OnlineFailure,
     said: StatusMessage,
-    t: (key: string) => string,
-): StatusMessage => {
-    const signInTo = shown.case === 'sign-in-needed' ? shown.providerId : undefined;
-    if (signInTo) {
-        return {
-            ...said,
-            actionLabel: t('failure.signIn'),
-            onAction: () => {
-                setStatusMsg(null);
-                openLoginWindow(signInTo);
-            },
-        };
-    }
-    const setUp = (shown.case === 'account-refused' || shown.case === 'not-configured') && shown.providerId && omni.hasSetup(shown.providerId) ? shown.providerId : undefined;
-    return setUp ? {
-        ...said,
-        actionLabel: t('failure.openSetup'),
-        onAction: () => {
-            setStatusMsg(null);
-            openLoginWindow(setUp, null, 'setup');
-        },
-    } : said;
-};
+    _t: (key: string) => string,
+): StatusMessage => said;
 
 /**
  * What the caller knows of a failure of the song that is playing: the song and which start of it

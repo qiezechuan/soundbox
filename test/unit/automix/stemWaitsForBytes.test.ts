@@ -123,49 +123,4 @@ describe('a window whose bytes are not cached yet', () => {
         await new Promise(resolve => { setTimeout(resolve, 10); });
         expect(getCachedAudioBlob).toHaveBeenCalledTimes(1);
     });
-
-    // Spotify's files never enter the media cache: the desktop side keeps them, encrypted, and
-    // reading the song's URL reads the kept file. Until one is kept the URL is a download like any
-    // other online URL, and separation does not make it.
-    it('reads the URL of a song its provider keeps on this machine, and only once the file is kept', async () => {
-        const song = { id: '4cOdK2wGLETKBW3PvgPWqT', name: 'kept track',
-            sourceRef: { kind: 'online', providerId: 'spotify', mediaId: '4cOdK2wGLETKBW3PvgPWqT' } } as unknown as SongResult;
-        const audioUrl = 'folia-spotify://audio/4cOdK2wGLETKBW3PvgPWqT?k=1';
-        let kept = false;
-        (globalThis as unknown as { window: { electron: Record<string, unknown> } }).window.electron.spotifyRequest
-            = async (operation: string) => ({ ok: true, data: operation === 'audio_kept' && kept });
-        const read = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
-        vi.stubGlobal('fetch', read);
-        setWantedStems([stemWindowKey(song, 'tail')]);
-
-        await ensureStems({ ...request(song), audioUrl });
-        expect(read).not.toHaveBeenCalled();
-
-        // What analysis, or the end of a full play, announces after the provider kept the file.
-        kept = true;
-        announce(`audio_online:spotify:${song.id}`);
-        await vi.waitFor(() => expect(read).toHaveBeenCalledWith(audioUrl));
-        vi.unstubAllGlobals();
-    });
-
-    // The next song is asked for as soon as the current one starts, often before it has a URL.
-    // Nothing of such a song is in the media cache, so a wake without the URL finds nothing to
-    // read and parks again: the file sat on disk and the blend ran without stems.
-    it('reads a provider-kept song by the URL the announcement brings, when it was asked before the song had one', async () => {
-        const song = { id: '1111111111111111111111', name: 'next track',
-            sourceRef: { kind: 'online', providerId: 'spotify', mediaId: '1111111111111111111111' } } as unknown as SongResult;
-        const audioUrl = 'folia-spotify://audio/1111111111111111111111?k=2';
-        (globalThis as unknown as { window: { electron: Record<string, unknown> } }).window.electron.spotifyRequest
-            = async (operation: string) => ({ ok: true, data: operation === 'audio_kept' });
-        const read = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
-        vi.stubGlobal('fetch', read);
-        setWantedStems([stemWindowKey(song, 'head')]);
-
-        await ensureStems({ ...request(song), role: 'head', audioUrl: null });
-        expect(read).not.toHaveBeenCalled();
-
-        announce(`audio_online:spotify:${song.id}`, audioUrl);
-        await vi.waitFor(() => expect(read).toHaveBeenCalledWith(audioUrl));
-        vi.unstubAllGlobals();
-    });
 });

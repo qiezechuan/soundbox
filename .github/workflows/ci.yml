@@ -109,6 +109,10 @@ jobs:
       - name: Scan sources for secrets
         run: node ci/checkSecrets.ts
 
+      # 零在线音源门禁：soundbox 不该再出现任何在线音乐平台的主机名。
+      - name: Scan sources for online music hosts
+        run: node ci/checkOffline.ts
+
   ui-gates:
     name: UI gates
     if: github.event_name == 'push' || github.event.pull_request.draft == false

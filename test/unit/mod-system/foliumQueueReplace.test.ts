@@ -21,7 +21,6 @@ import { PlayerState, type SongResult, type StatusMessage } from '@/types';
 import { usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useAudioSettingsStore } from '@/stores/useAudioSettingsStore';
 import { useStatusMessageStore } from '@/stores/useStatusMessageStore';
-import { isSongUnavailable } from '@/services/onlineMusic/songAvailability';
 import { addFoliumEventHandler, removeFoliumEventHandlers } from '@/mods/folium/events';
 import { FOLIUM_SONG_REF_POOL_SIZE, toFoliumSong } from '@/mods/folium/dto';
 import type { FoliumQueueReplaceResult, FoliumSong } from '@/mods/folium/contract';
@@ -187,12 +186,13 @@ describe('replaceQueue: the calls the service refuses', () => {
 });
 
 describe('replaceQueue: a replacement', () => {
-    it('puts the very songs behind the refs in, in order, duplicates and songs marked unavailable included, and plays nothing', async () => {
+    // soundbox：队列照 ref 原样收，不改写歌曲，也不因为有平台说下架就丢——这里用一首
+    // 带着下架标记的在线歌钉住「队列原样收下」这件事。
+    it('puts the very songs behind the refs in, in order, duplicates included, and plays nothing', async () => {
         render();
         const takenDown = {
             ...song('t'), sourceRef: { kind: 'online', providerId: 'netease', mediaId: 't' }, privilege: { st: -200, pl: 0 },
         } as SongResult;
-        expect(isSongUnavailable(takenDown)).toBe(true);
         usePlaybackStore.setState({ playQueue: [a, b], currentSong: a, playerState: PlayerState.PLAYING, audioSrc: 'https://audio.test/a' });
 
         const result = await playbackA().replaceQueue([dto(c), dto(takenDown), dto(c), dto(a)], { expectedVersion: versionNow() });

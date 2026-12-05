@@ -72,28 +72,22 @@ describe('search collection adapters', () => {
         }));
     });
 
-    it('uses canonical KuGou catalog references instead of display ids', async () => {
+    // soundbox：没有在线平台可问，在线歌曲的集合只能用歌曲自己带的显示 id 拼出来，
+    // 平台名照 sourceRef 原样带过，不再有平台侧解析这一步。
+    it('makes an online collection from the display ids while no platform is registered', async () => {
         const track: UnifiedSong = {
             ...baseTrack(),
             id: 'HASH',
-            artists: [{
-                id: 'display-artist',
-                name: 'Artist',
-                catalogRef: { providerId: 'kugou', kind: 'artist', id: 6539 },
-            }],
-            album: {
-                id: 'display-album',
-                name: 'Album',
-                catalogRef: { providerId: 'kugou', kind: 'album', id: 10729818 },
-            },
-            sourceRef: { kind: 'online', providerId: 'kugou', mediaId: 'HASH' },
+            artists: [{ id: 'display-artist', name: 'Artist' }],
+            album: { id: 'display-album', name: 'Album' },
+            sourceRef: { kind: 'online', providerId: 'netease', mediaId: 'HASH' },
         };
 
         await expect(createSearchArtistCollection(track, 'Artist', 'display-artist')).resolves.toMatchObject({
-            providerId: 'kugou', id: 6539, type: 'artist',
+            source: 'online', providerId: 'netease', id: 'display-artist', type: 'artist',
         });
         await expect(createSearchAlbumCollection(track, 'Album', 'display-album')).resolves.toMatchObject({
-            providerId: 'kugou', id: 10729818, type: 'album',
+            source: 'online', providerId: 'netease', id: 'display-album', type: 'album',
         });
     });
 });

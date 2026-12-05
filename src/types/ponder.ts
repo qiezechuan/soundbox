@@ -88,8 +88,6 @@ export type PonderTargetId =
     // bravais 资料库：墙（页面教程，bravais 的首页 / 集合 / 歌手页都映射到它；平移、翻牌、磁贴、聚焦卡、透光）与中间那道缝（信息条）各是一篇，互为 related。
     | 'bravais-wall'
     | 'bravais-seam'
-    // 登录：主页的登录按钮、右下角那一枚，和它们打开的登录窗口。
-    | 'sign-in'
     // 匹配歌词的窗口：面板来源页的「在线匹配」打开它。
     | 'lyric-match'
     // 速记簿：左缘滑出的歌曲暂存区（收进来、按来源分组处理、展开成画布）。
@@ -253,8 +251,6 @@ export type PonderSurfaceKind =
     | 'bravais-seam-home'
     /** bravais 集合 / 歌手页：300px 的完整信息条，以及书脊、折叠、列表面板几档。 */
     | 'bravais-seam-strip'
-    /** 没有人登录时的主页，和盖在它上面的登录窗口。 */
-    | 'sign-in'
     /** 匹配歌词的窗口：左边来源、搜索和结果，右边选中的那一条和它的歌词。 */
     | 'lyric-match'
     /** 速记簿：一面资料库磁贴墙和左缘的把手，以及滑出的抽屉、展开成的画布。 */

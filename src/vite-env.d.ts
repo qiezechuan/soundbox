@@ -78,7 +78,6 @@ declare global {
   }
 
   /** soundbox：纯本地曲库，不注册任何在线 provider；保留占位以兼容旧类型引用。 */
-  type ElectronKugouOperation = string;
 
   interface ElectronAudioCacheStats {
     size: number;
@@ -93,17 +92,6 @@ declare global {
     bodyText: string;
   }
 
-  interface ElectronNeteaseApiStatus {
-    status: 'starting' | 'running' | 'error';
-    port: number | null;
-    error: string | null;
-    // 没起来是因为断网：页面说连不上，下一次要用它时它再启动一次。
-    offline?: boolean;
-    updatedAt: number;
-  }
-
-  // 内嵌后端的诊断快照（electron/loginBackendIpc.cjs 的 get-login-diagnostics）。报告会原样贴进 issue；
-  // 界面已告知用户其中包含哪些数据，登录凭据（cookie、token）的值不在其中。
 
   interface ElectronAppEnvironment {
     version: string;
@@ -136,123 +124,6 @@ declare global {
     finishedAt: number | null;
     outcome: string;
     steps: ElectronBackendStartupStep[];
-  }
-
-  interface ElectronNetworkError {
-    code: string | null;
-    message: string;
-  }
-
-  /** 一次出站请求的连接过程（electron/networkRecorder.cjs）。 */
-  interface ElectronNetworkConnection {
-    at?: number;
-    tag?: string | null;
-    method?: string;
-    host: string;
-    path: string;
-    dns: Array<{ address: string; family: 4 | 6 | null }>;
-    dnsError?: ElectronNetworkError | null;
-    attempts: Array<{ address: string; family: 4 | 6 | null; outcome: string; error: ElectronNetworkError | null }>;
-    remote: { address: string | null; family: 4 | 6 | null } | null;
-    reusedSocket: boolean;
-    connectMs: number | null;
-    tlsMs: number | null;
-    responseMs: number | null;
-    totalMs: number | null;
-    status: number | null;
-    error: (ElectronNetworkError & { phase: string }) | null;
-    settled?: string;
-  }
-
-  interface ElectronNeteaseLoginRequestRecord {
-    at: number;
-    uri: string;
-    crypto: string;
-    ipHeader: 'none' | 'random-cn' | 'client' | 'real-ip';
-    deviceIdTail: string;
-    hasMusicU: boolean;
-    hasMusicA: boolean;
-    durationMs: number | null;
-    outcome: {
-      settled: 'pending' | 'resolved' | 'rejected';
-      status: number | null;
-      code: number | string | null;
-      message: string;
-    };
-    connections: ElectronNetworkConnection[];
-  }
-
-  interface ElectronNeteaseLoginDiagnostics {
-    providerId: 'netease';
-    capturedAt: number;
-    app: ElectronAppEnvironment;
-    backend: ElectronNeteaseApiStatus;
-    startup: ElectronBackendStartupRun[];
-    /** 上游包没加载起来（startup 里 load 步骤失败）时为 null，identity 同理。 */
-    login: {
-      capturedAt: number;
-      startup: { anonymousTokenAtLoad?: 'present' | 'empty' };
-      network: {
-        interfaces: Array<{ name: string; addresses: Array<{ address: string; family: 4 | 6; scopeId?: number }> }>;
-        error?: string;
-      };
-      requests: ElectronNeteaseLoginRequestRecord[];
-    } | null;
-    /**
-     * 扫码身份轮换（electron/netease/neteaseLoginIdentity.cjs）：进程启动时刻、当前 deviceId、扫码请求被重置的次数、
-     * 实际轮换的次数（被重置后到下一次要码才换）、最近一次是否换到了新的匿名 token、是否还有待轮换。
-     */
-    identity: {
-      processStartedAt: number;
-      deviceId: string | null;
-      connectionResets: number;
-      rotations: number;
-      lastRotatedAt: number | null;
-      lastTokenRenewed: boolean | null;
-      pendingRotation: boolean;
-    } | null;
-    /** 最近的上游连接（不属于任何一次登录请求的那些，例如启动时取 xeapi 公钥）。 */
-    connections: ElectronNetworkConnection[];
-  }
-
-  interface ElectronQqLoginDiagnostics {
-    providerId: 'qq';
-    capturedAt: number;
-    app: ElectronAppEnvironment;
-    backend: ElectronQqApiStatus;
-    version: string | null;
-    startup: ElectronBackendStartupRun[];
-    hooks: { installed: string[]; error: string | null };
-    /** 包内扫码服务的失败（electron/qq/qqBackend.cjs 的钩子），带原始错误。 */
-    failures: Array<{
-      at: number;
-      kind: 'session' | 'bootstrap';
-      stage: string | null;
-      channel: string | null;
-      sessionState: string | null;
-      error: Record<string, unknown>;
-    }>;
-    /** 包的 qq-auth.* 日志事件。 */
-    authEvents: Array<{ at: number; level: string; event: string; details: unknown }>;
-    connections: ElectronNetworkConnection[];
-  }
-
-  type ElectronLoginDiagnostics = ElectronNeteaseLoginDiagnostics | ElectronQqLoginDiagnostics;
-
-  // `unavailable` means the packaged build shipped without the bundled qq-music-api.
-  interface ElectronQqApiStatus {
-    status: 'starting' | 'running' | 'error' | 'unavailable';
-    port: number | null;
-    error: string | null;
-    /** 这次启动没能读出加密的登录仓库：后端里没有任何会话，后端不认一个 session 不说明登录没了。 */
-    sessionStoreUnreadable?: boolean;
-    updatedAt: number;
-  }
-
-  interface ElectronKugouApiStatus {
-    available: boolean;
-    authenticated: boolean;
-    error: string | null;
   }
 
   interface ElectronTaskbarControlState {
@@ -998,23 +869,6 @@ declare global {
           body?: string;
         },
       ) => Promise<ElectronLyricProxyResponse>;
-      getNeteasePort: () => Promise<number>;
-      getNeteaseApiStatus: () => Promise<ElectronNeteaseApiStatus>;
-      /** 内嵌后端（网易、QQ）的诊断快照；没有内嵌后端的 provider 回 null。 */
-      getLoginDiagnostics?: (providerId: string) => Promise<ElectronLoginDiagnostics | null>;
-      /** 扫码登录失败后的主动自检（electron/loginSelfCheck.cjs）。 */
-      runLoginSelfCheck?: (providerId: string) => Promise<import('./types/onlineMusic').LoginSelfCheckResult | null>;
-      // 'needed'：一个请求要用它，它却因为断网没起来；主进程只在离上一次断网失败够久时才再启动。
-      restartNeteaseApi: (reason?: 'needed') => Promise<ElectronNeteaseApiStatus>;
-      onNeteaseApiStatusChanged: (callback: (status: ElectronNeteaseApiStatus) => void) => () => void;
-      getKugouApiStatus: () => Promise<ElectronKugouApiStatus>;
-      kugouRequest: (
-        operation: ElectronKugouOperation,
-        params?: Record<string, string | number | boolean | undefined>,
-      ) => Promise<unknown>;
-      getQqPort: () => Promise<number | null>;
-      getQqApiStatus: () => Promise<ElectronQqApiStatus>;
-      onQqApiStatusChanged: (callback: (status: ElectronQqApiStatus) => void) => () => void;
       minimizeWindow: () => Promise<boolean>;
       toggleMaximizeWindow: () => Promise<boolean>;
       toggleFullscreenWindow: () => Promise<boolean>;

@@ -158,6 +158,25 @@ const activeProviderId = (): OmniProviderId => {
 
 const activeProvider = () => requireOnlineMusicProvider(activeProviderId());
 
+/**
+ * soundbox：一个在线 provider 都没注册时的能力表，全部关掉。
+ * 命令面板、首页 tab 这些入口靠 getActiveCapabilities 决定自己出不出现，读不到 provider 时
+ * 必须是「什么都不支持」而不是抛错——否则纯本地构建的界面上每开一次面板就崩一次。
+ */
+export const NO_PROVIDER_CAPABILITIES: OmniProviderCapabilities = {
+    search: false,
+    playback: false,
+    lyrics: false,
+    auth: false,
+    userLibrary: false,
+    playlists: false,
+    albums: false,
+    artists: false,
+    recommendations: false,
+    mutations: false,
+    wordByWordLyrics: false,
+};
+
 /** A provider has recommendation preferences when it declares the capability and can both read and save them. */
 const hasRecommendationPreferences = (provider: OnlineMusicProvider | null | undefined): provider is OnlineMusicProvider => (
     providerSupports(provider, 'recommendationPreferences')
@@ -581,7 +600,8 @@ export const omni = {
     },
 
     getActiveCapabilities(): OmniProviderCapabilities {
-        return activeProvider().capabilities;
+        const provider = getOnlineMusicProvider(activeProviderId());
+        return provider ? provider.capabilities : NO_PROVIDER_CAPABILITIES;
     },
 
     getProviderCapabilities(providerId: OmniProviderId): OmniProviderCapabilities {

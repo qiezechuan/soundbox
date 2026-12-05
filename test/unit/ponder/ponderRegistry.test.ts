@@ -192,7 +192,6 @@ describe('ponder registry', () => {
                 'open-ring-0', 'open-ring-1', 'open-ring-2', 'open-ring-3', 'open-seam', 'back-seam', 'back-ring-0', 'back-ring-1', 'back-ring-2',
                 'focus-expanded', 'focus-queued', 'focus-playing', 'tools-open', 'look-windows', 'look-clear', 'look-solid', 'lattice-handoff',
             ]),
-            'sign-in': new Set(['window-open', 'window-account']),
             'lyric-match': new Set(['picked', 'local-file']),
             scratchpad: new Set(['card-hover', 'collected', 'drawer', 'row-hover', 'history', 'canvas', 'canvas-reordered', 'canvas-selected']),
             'lyric-style': new Set([

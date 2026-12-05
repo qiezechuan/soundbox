@@ -120,8 +120,6 @@ type UnifiedPanelAccountProps = {
     accountController: LibraryAccountController;
     audioQuality: AudioQualityPreference;
     onAudioQualityChange: (quality: AudioQualityPreference) => void;
-    onSyncData: () => void;
-    isSyncing: boolean;
     useCoverColorBg: boolean;
     onToggleCoverColorBg: (enable: boolean) => void;
     isDaylight: boolean;
@@ -230,8 +228,6 @@ const UnifiedPanel: React.FC<UnifiedPanelProps> = ({
         accountController,
         audioQuality,
         onAudioQualityChange,
-        onSyncData,
-        isSyncing,
         useCoverColorBg,
         onToggleCoverColorBg,
         isDaylight,
@@ -450,15 +446,8 @@ const UnifiedPanel: React.FC<UnifiedPanelProps> = ({
             )}
             {currentTab === 'account' && (
                 <AccountTab
-                    accountController={accountController}
                     audioQuality={audioQuality}
                     onAudioQualityChange={onAudioQualityChange}
-                    onSyncData={onSyncData}
-                    isSyncing={isSyncing}
-                    onNavigateHome={() => {
-                        onToggle();
-                        onNavigateHome();
-                    }}
                 />
             )}
             {currentTab === 'local' && isLocal && (

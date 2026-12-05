@@ -37,6 +37,17 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+/** Runs `body` with `process.platform` pinned: the beside-exe branch is deliberately not darwin's. */
+const withPlatform = <T>(platform: string, body: () => T): T => {
+    const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { value: platform });
+    try {
+        return body();
+    } finally {
+        Object.defineProperty(process, 'platform', platformDescriptor);
+    }
+};
+
 const build = (overrides: Record<string, unknown> = {}) => {
     const exeDir = path.join(workspace, 'install');
     fs.mkdirSync(exeDir, { recursive: true });
@@ -61,7 +72,7 @@ const build = (overrides: Record<string, unknown> = {}) => {
 
 describe('where crash reports are written', () => {
     it('puts them beside the executable when that directory takes a write', () => {
-        const { crashLog, exeDir } = build();
+        const { crashLog, exeDir } = withPlatform('win32', () => build());
         expect(crashLog.dir).toBe(path.join(exeDir, 'logs'));
     });
 
@@ -73,7 +84,7 @@ describe('where crash reports are written', () => {
         // the ordinary case on Linux rather than an edge one.
         vi.spyOn(fs, 'writeFileSync').mockImplementationOnce(() => { throw new Error('EACCES'); });
 
-        const dir = resolveCrashLogDir(fakeApp({ exe: path.join(exeDir, 'Folia'), userData }));
+        const dir = withPlatform('linux', () => resolveCrashLogDir(fakeApp({ exe: path.join(exeDir, 'Folia'), userData })));
 
         expect(dir).toBe(path.join(userData, 'logs'));
     });

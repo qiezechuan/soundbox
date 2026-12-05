@@ -21,8 +21,8 @@ describe('D507 every persisted key is registered', () => {
         expect(current.length).toBeGreaterThan(250);
         // 这几个键是经各文件同名的常量（SESSION_KEY、STORAGE_KEY）或本地包装（storage()?.getItem、useOneTimeHint）读写的
         expect(current).toEqual(expect.arrayContaining([
-            'main:BODIAN_SESSION_V2',
-            'main:KUGOU_API_SESSION_V2',
+            'main:APP_LOCALE',
+            'main:CACHE_DIRECTORY',
             'web:lyric_timeline_offsets',
             'web:folia_recent_plays',
             'web:folia:gridPanelToggleHintSeen',
