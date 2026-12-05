@@ -38,7 +38,7 @@ export default tseslint.config(
         ignores: [
             '**/node_modules/**', 'dist/**', 'release/**', 'coverage/**', 'test-results/**', 'playwright-report/**',
             // 生成的文件改源头不改它（AGENTS.md）
-            'api/qq.js', 'mods/**', 'docs/**',
+            'mods/**', 'docs/**',
             // 已签名的模组和测试夹具：签名覆盖原始字节，不能被 --fix 改动
             'test/fixtures/folium-signature/**',
             'sync-server/dist/**', 'build/*/**',

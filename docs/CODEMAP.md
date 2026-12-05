@@ -16,8 +16,8 @@
 | components | 1024+ |
 | test/dev | 1024+ |
 | library | 256+ |
-| services | 256+ |
 | backend/electron | 128+ |
+| services | 128+ |
 | utils | 128+ |
 | hooks | 64+ |
 | src (其他) | 64+ |
@@ -34,12 +34,12 @@
 | 被依赖量级 | 模块 |
 | --- | --- |
 | 1024+ | `src/types.ts` |
-| 256+ | `src/types/onlineMusic.ts` |
-| 128+ | `src/components/modal/settings/kit/index.ts` |
 | 128+ | `src/stores/usePlaybackStore.ts` |
+| 128+ | `src/types/onlineMusic.ts` |
 | 128+ | `src/types/ponder.ts` |
 | 128+ | `src/utils/appPlaybackGuards.ts` |
 | 64+ | `src/components/command-palette/types.ts` |
+| 64+ | `src/components/modal/settings/kit/index.ts` |
 | 64+ | `src/components/visualizer/definition.ts` |
 | 64+ | `src/i18n/config.ts` |
 | 64+ | `src/library/core/collection/collection.contract.ts` |
@@ -49,16 +49,13 @@
 | 64+ | `src/services/onlineMusic/omni.ts` |
 | 64+ | `src/stores/useAppViewStore.ts` |
 | 64+ | `src/stores/useAudioSettingsStore.ts` |
-| 64+ | `src/stores/useOnlineProviderAccountStore.ts` |
 | 64+ | `src/stores/useStatusMessageStore.ts` |
 | 64+ | `src/types/hifi.ts` |
 | 64+ | `src/utils/lyrics/renderHints.ts` |
 | 32+ | `dev/probes/definition.ts` |
 | 32+ | `src/components/command-palette/commandRegistry.ts` |
-| 32+ | `src/components/modal/settings/kit/kitTheme.ts` |
 | 32+ | `src/components/modal/settings/kit/motion.ts` |
 | 32+ | `src/components/ponder/surfaces/relativeRectStyle.ts` |
-| 32+ | `src/components/ponder/surfaces/surfaceDeclarations.ts` |
 | 32+ | `src/components/visualizer/backgrounds/definition.ts` |
 | 32+ | `src/components/visualizer/colorMix.ts` |
 | 32+ | `src/components/visualizer/hanabi/types.ts` |
@@ -77,12 +74,12 @@
 | 32+ | `src/library/suites/bravais/bravaisLayer.ts` |
 | 32+ | `src/mods/types.ts` |
 | 32+ | `src/services/baseThemes.ts` |
-| 32+ | `src/services/onlineMusic/failure/onlineFailureCase.ts` |
 | 32+ | `src/services/onlineMusic/providerRegistry.ts` |
 | 32+ | `src/services/onlineMusic/songMetadata.ts` |
 | 32+ | `src/stores/motionSignals.ts` |
 | 32+ | `src/stores/storagePrimitives.ts` |
 | 32+ | `src/stores/useCollectionNavigationStore.ts` |
+| 32+ | `src/stores/useOnlineProviderAccountStore.ts` |
 | 32+ | `src/stores/usePlayerChromeSettingsStore.ts` |
 | 32+ | `src/stores/useSettingsModalStore.ts` |
 | 32+ | `src/stores/useThemeSettingsStore.ts` |
@@ -90,7 +87,6 @@
 | 32+ | `src/types/localLibrary.ts` |
 | 32+ | `src/types/navidrome.ts` |
 | 32+ | `src/utils/coverUrl.ts` |
-| 32+ | `src/utils/errorText.ts` |
 | 32+ | `src/utils/fontStacks.ts` |
 | 32+ | `src/utils/lyricRenderQuality.ts` |
 | 32+ | `src/utils/lyrics/graphemeTiming.ts` |
@@ -104,7 +100,6 @@
 
 ### `dev/probes/registry.ts`
 
-- `dev/probes/accountBehavior.probe.tsx`
 - `dev/probes/activeGridMarker.probe.tsx`
 - `dev/probes/artistEntrance.probe.tsx`
 - `dev/probes/audioEffectGrid.probe.tsx`
@@ -130,9 +125,6 @@
 - `dev/probes/latticeTitleExpansion.probe.tsx`
 - `dev/probes/libraryBehavior.probe.tsx`
 - `dev/probes/localFolderIgnore.probe.tsx`
-- `dev/probes/loginAccountTab.probe.tsx`
-- `dev/probes/loginHome.probe.tsx`
-- `dev/probes/loginWindow.probe.tsx`
 - `dev/probes/lyricFilterModal.probe.tsx`
 - `dev/probes/lyricMatchWindow.probe.tsx`
 - `dev/probes/lyricSegmentationSurface.probe.tsx`
@@ -167,7 +159,6 @@
 
 - `src/components/ponder/surfaces/basics/desktopFeatures.surface.tsx`
 - `src/components/ponder/surfaces/basics/onboarding.surface.tsx`
-- `src/components/ponder/surfaces/basics/signIn.surface.tsx`
 - `src/components/ponder/surfaces/command/commandWindow.surface.tsx`
 - `src/components/ponder/surfaces/command/lyricExport.surface.tsx`
 - `src/components/ponder/surfaces/command/queueCommand.surface.tsx`
@@ -204,7 +195,6 @@
 - `src/components/ponder/targets/basics/foliaTransport.target.ts`
 - `src/components/ponder/targets/basics/helpPage.target.ts`
 - `src/components/ponder/targets/basics/ponderBasics.target.ts`
-- `src/components/ponder/targets/basics/signIn.target.ts`
 - `src/components/ponder/targets/bravaisSeam.target.ts`
 - `src/components/ponder/targets/bravaisWall.target.ts`
 - `src/components/ponder/targets/command/commandPalette.target.ts`
@@ -350,7 +340,6 @@
 下面这些边的依赖方向本身就是错的：
 
 - D101 `src/stores/useVisualizerSettingsStore.ts` → `src/components/visualizer/registry.tsx`  —— store 不应依赖组件
-- D102 `src/utils/lyrics/lyricMatchSources.ts` → `src/stores/useOnlineProviderAccountStore.ts`  —— 纯变换不应依赖 UI 或状态
 
 ### 目录归属存疑
 

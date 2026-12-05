@@ -1,13 +1,12 @@
 import express from 'express';
 import generateTheme from '/app/api/generate-theme.js';
 import generateOpenAiTheme from '/app/api/generate-theme_openai.js';
-import lyricProxy from '/app/api/lyric-proxy.js';
 import segmentLyrics from '/app/api/segment-lyrics.js';
 
 // 当前文件：把现有 Vercel 风格处理器装配为 Docker 常驻 HTTP 服务。
 //
 // api-ts/ 下的处理器有两种调用约定，编译进 api/ 之后依然并存，这里必须分开对待：
-//   - Node 风格 `(req, res)` —— generate-theme、lyric-proxy，Express 可以直接挂。
+//   - Node 风格 `(req, res)` —— generate-theme，Express 可以直接挂。
 //   - Edge 风格 `(Request) => Response` —— generate-theme_openai、segment-lyrics，
 //     必须经 `fromEdge` 适配。直接挂的话处理器会去调 Express 上不存在的 `req.json()`，
 //     而它返回的 Response 也没有人写回响应。
@@ -111,7 +110,6 @@ app.use(navidromePresetRouter);
 app.all('/api/generate-theme', jsonBody, generateTheme);
 app.all('/api/generate-theme_openai', rawBody, fromEdge(generateOpenAiTheme));
 app.all('/api/segment-lyrics', rawBody, fromEdge(segmentLyrics));
-app.all('/api/lyric-proxy', jsonBody, textBody, lyricProxy);
 
 app.use((error, _req, res, _next) => {
     console.error('[folia-web-api] Unhandled request error:', error);

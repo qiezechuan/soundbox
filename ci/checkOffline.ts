@@ -15,9 +15,10 @@ export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 
 const ALLOWLIST_FILE = 'ci/offlineAllowlist.json';
 const ALLOWLIST_PATH = path.join(repoRoot, ALLOWLIST_FILE);
-// api/、api-ts/、server/ 是网页版的桥服务（Vercel 函数与本地静态服务器），里面还留着 QQ/酷狗的
-// 歌词中转白名单。它们是独立的在线层，等那个子系统剥完再把这三个目录加进来。
-const SOURCE_DIRS = ['src', 'electron', 'shared'];
+// api/、api-ts/、server/、worker/ 是网页版的部署入口（Vercel 函数、本地静态服务器、Cloudflare
+// Worker）。它们原先装着 QQ/酷狗的歌词中转与后端转发，随在线音源子系统一起剥完了，现在一并纳入扫描，
+// 免得哪天有人往部署入口里偷偷加回一个在线主机名。
+const SOURCE_DIRS = ['src', 'electron', 'shared', 'api', 'api-ts', 'server', 'worker'];
 
 // 只扫文本：在线音源的主机名不可能只存在于二进制里，读图片/字体一没意义二会误命中随机字节。
 const BINARY_EXTENSIONS = new Set([
