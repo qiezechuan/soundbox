@@ -1,0 +1,17 @@
+[
+    {
+        "stepTitle": "修改音乐目录",
+        "items": [
+            {
+                "type": "text",
+                "field": "music_root",
+                "label": "音乐库根目录",
+                "initValue": "/vol1/1000/Music",
+                "placeholder": "填 NAS 上的音乐目录绝对路径",
+                "tip": "保存后会重启服务并重新扫描曲库",
+                "rules": [],
+                "options": []
+            }
+        ]
+    }
+]

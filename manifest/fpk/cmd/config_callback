@@ -1,0 +1,34 @@
+#!/bin/bash
+# 修改配置后：写入新的音乐目录并重启服务（改目录必须重扫）
+# 向导字段 music_root 由应用中心以环境变量注入（同时兼容大小写两种写法）
+
+APPNAME="soundbox"
+PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
+CONF_FILE="${PKG_ETC}/${APPNAME}.conf"
+CMD_MAIN="$(dirname "$0")/main"
+
+log() { printf '[soundbox-config] %s\n' "$*"; }
+
+MUSIC_ROOT_VALUE="${music_root:-${MUSIC_ROOT:-}}"
+if [ -z "$MUSIC_ROOT_VALUE" ]; then
+    log "未收到 music_root，配置不变"
+    exit 0
+fi
+
+mkdir -p "$PKG_ETC" "$PKG_VAR"
+cat > "$CONF_FILE" <<EOF
+MUSIC_ROOT=${MUSIC_ROOT_VALUE}
+EOF
+log "已保存 MUSIC_ROOT=${MUSIC_ROOT_VALUE}"
+
+if [ ! -d "$MUSIC_ROOT_VALUE" ]; then
+    log "警告：目录不存在，曲库会为空"
+fi
+
+# 重启让新目录立刻生效
+if [ -x "$CMD_MAIN" ]; then
+    "$CMD_MAIN" restart
+fi
+
+exit 0

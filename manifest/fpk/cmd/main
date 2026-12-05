@@ -1,0 +1,166 @@
+#!/bin/bash
+# soundbox 生命周期主脚本：start / stop / status
+# 由 fnOS 应用中心调用；环境变量 TRIM_APPDEST / TRIM_PKGVAR / TRIM_ETC 由系统注入。
+
+APPNAME="soundbox"
+PKG_APPDEST="${TRIM_APPDEST:-/var/apps/${APPNAME}/target}"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
+PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
+
+PORT="${SOUNDBOX_PORT:-8099}"
+# 传 '/' 表示服务挂在根路径（nas-server 的 normalizeBasePath 会把 '/' 归一成空串）。
+# 注意不能传空串：FOLIA_BASE_PATH='' 是假值，会命中代码里的 `|| '/music'` 回退，
+# 结果服务挂在 /music 下、而 dist 是按根路径构建的，前端资源全 404。
+BASE_PATH="${SOUNDBOX_BASE_PATH:-/}"
+# curl 用的前缀：'/' -> ''，'/music' -> '/music'
+URL_PREFIX="$(printf '%s' "$BASE_PATH" | sed 's#/*$##')"
+CONF_FILE="${PKG_ETC}/${APPNAME}.conf"
+PID_FILE="${PKG_VAR}/${APPNAME}.pid"
+LOG_FILE="${PKG_VAR}/${APPNAME}.log"
+DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
+
+log() { printf '[soundbox] %s\n' "$*"; }
+
+# 定位 Node：优先 fnOS 依赖应用的稳定软链，其次按应用所在卷兜底，最后系统 PATH
+find_node() {
+    local app_vol=""
+    app_vol="$(printf '%s' "${PKG_VAR}" | sed -n 's#^\(/vol[^/]*\)/.*#\1#p')"
+    local candidates=()
+    candidates+=("/var/apps/nodejs_v24/target/bin/node")
+    [ -n "$app_vol" ] && candidates+=("${app_vol}/@appcenter/nodejs_v24/bin/node")
+    candidates+=("/usr/local/bin/node" "/usr/bin/node")
+    local candidate=""
+    for candidate in "${candidates[@]}"; do
+        if [ -x "$candidate" ]; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    command -v node 2>/dev/null
+}
+
+read_conf() {
+    local key="$1" default="$2"
+    local value=""
+    if [ -f "$CONF_FILE" ]; then
+        value="$(grep -E "^${key}=" "$CONF_FILE" 2>/dev/null | tail -1 | cut -d= -f2-)"
+    fi
+    printf '%s' "${value:-$default}"
+}
+
+is_running() {
+    [ -f "$PID_FILE" ] || return 1
+    local pid
+    pid="$(cat "$PID_FILE" 2>/dev/null)"
+    [ -n "$pid" ] || return 1
+    kill -0 "$pid" 2>/dev/null
+}
+
+health_ok() {
+    command -v curl >/dev/null 2>&1 || return 1
+    curl -fsS --max-time 2 "http://127.0.0.1:${PORT}${URL_PREFIX}/nas/api/health" >/dev/null 2>&1
+}
+
+do_start() {
+    mkdir -p "$PKG_VAR" "$PKG_VAR/cache" "$PKG_ETC"
+
+    if is_running; then
+        log "已在运行（pid $(cat "$PID_FILE")）"
+        return 0
+    fi
+
+    local node_bin
+    node_bin="$(find_node)"
+    if [ -z "$node_bin" ]; then
+        log "未找到 Node 运行时（需要 nodejs_v24），无法启动"
+        return 1
+    fi
+
+    local music_root
+    music_root="$(read_conf MUSIC_ROOT "$DEFAULT_MUSIC_ROOT")"
+
+    if [ ! -d "$music_root" ]; then
+        log "警告：音乐目录不存在 ${music_root}，曲库会是空的（可在应用设置里改）"
+    fi
+
+    log "启动 node=${node_bin} 端口=${PORT} 音乐目录=${music_root}"
+    cd "$PKG_APPDEST" || { log "应用目录不存在：$PKG_APPDEST"; return 1; }
+
+    PORT="$PORT" \
+    HOST="0.0.0.0" \
+    FOLIA_BASE_PATH="$BASE_PATH" \
+    FOLIA_DIST="${PKG_APPDEST}/dist" \
+    FOLIA_CACHE_DIR="${PKG_VAR}/cache" \
+    NAS_MUSIC_ROOT="$music_root" \
+    nohup "$node_bin" server/nas-server.mjs >> "$LOG_FILE" 2>&1 &
+
+    echo $! > "$PID_FILE"
+    log "已拉起进程 pid $(cat "$PID_FILE")"
+
+    local waited=0
+    while [ "$waited" -lt 30 ]; do
+        if health_ok; then
+            log "健康检查通过"
+            return 0
+        fi
+        if ! is_running; then
+            log "进程已退出，最近日志："
+            tail -n 20 "$LOG_FILE" 2>/dev/null
+            return 1
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+
+    log "30 秒内健康检查未通过，进程仍在运行，请查看 ${LOG_FILE}"
+    return 0
+}
+
+do_stop() {
+    if ! is_running; then
+        log "未在运行"
+        rm -f "$PID_FILE"
+        return 0
+    fi
+    local pid
+    pid="$(cat "$PID_FILE")"
+    log "停止 pid ${pid}"
+    kill "$pid" 2>/dev/null
+
+    local waited=0
+    while [ "$waited" -lt 10 ]; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            rm -f "$PID_FILE"
+            log "已停止"
+            return 0
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+
+    log "10 秒未退出，强制结束"
+    kill -9 "$pid" 2>/dev/null
+    rm -f "$PID_FILE"
+    return 0
+}
+
+do_status() {
+    if is_running; then
+        if health_ok; then
+            log "running（pid $(cat "$PID_FILE")，端口 ${PORT}）"
+        else
+            log "running（pid $(cat "$PID_FILE")，健康检查未响应）"
+        fi
+        return 0
+    fi
+    log "stopped"
+    return 1
+}
+
+case "${1:-}" in
+    start)  do_start ;;
+    stop)   do_stop ;;
+    status) do_status ;;
+    restart) do_stop; do_start ;;
+    *) echo "用法：$0 {start|stop|status|restart}" >&2; exit 2 ;;
+esac

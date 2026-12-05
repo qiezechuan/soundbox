@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# 本地「模拟安装 + 启动」验证：把已打好的 fpk 按 fnOS 的目录布局摊开，跑 install_callback，
+# 再用 cmd/main start 拉起服务，逐项断言接口和静态资源是否正常。
+#
+# 用法：
+#   bash manifest/test-fpk.sh                                   # 用 soundbox.fpk + 临时曲库
+#   bash manifest/test-fpk.sh --fpk dist/soundbox.fpk --music-root ~/Music
+#   bash manifest/test-fpk.sh --keep                            # 保留现场便于排查
+#
+# 这条链路上的每一步都是真跑：解包 → 建 target/var/etc → 安装回调 → 启停 → HTTP 断言。
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+FPK_PATH="${ROOT_DIR}/soundbox.fpk"
+MUSIC_ROOT=""
+KEEP=0
+PORT="${SOUNDBOX_TEST_PORT:-18099}"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --fpk) FPK_PATH="${2:-}"; shift 2 ;;
+        --music-root) MUSIC_ROOT="${2:-}"; shift 2 ;;
+        --port) PORT="${2:-}"; shift 2 ;;
+        --keep) KEEP=1; shift ;;
+        -h|--help) sed -n '1,12p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        *) echo "未知参数：$1" >&2; exit 2 ;;
+    esac
+done
+
+PASS=0
+FAIL=0
+ok()   { PASS=$((PASS+1)); printf '  ✓ %s\n' "$*"; }
+bad()  { FAIL=$((FAIL+1)); printf '  ✗ %s\n' "$*"; }
+
+[ -f "$FPK_PATH" ] || { echo "找不到 ${FPK_PATH}，先执行 bash manifest/build-fpk.sh" >&2; exit 1; }
+
+STAGE="${ROOT_DIR}/.fpk-test"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"/{target,var,etc,cmd,shell}
+
+echo "== 1. 解包 fpk =="
+tar -xzf "$FPK_PATH" -C "$STAGE/shell" || { echo "解包失败" >&2; exit 1; }
+tar -xzf "$STAGE/shell/app.tgz" -C "$STAGE/target" || { echo "app.tgz 解包失败" >&2; exit 1; }
+cp -R "$STAGE/shell/cmd/." "$STAGE/cmd/"
+chmod 755 "$STAGE"/cmd/*
+[ -f "$STAGE/target/dist/index.html" ] && ok "app.tgz 内有 dist/index.html" || bad "缺 dist/index.html"
+[ -f "$STAGE/target/server/nas-server.mjs" ] && ok "app.tgz 内有 server/nas-server.mjs" || bad "缺 nas-server.mjs"
+
+# --- 测试曲库：没有现成就现造两个 wav，保证扫描链路真有东西可读 -----------------
+if [ -z "$MUSIC_ROOT" ]; then
+    MUSIC_ROOT="${STAGE}/music"
+    mkdir -p "$MUSIC_ROOT/测试专辑"
+    python3 - "$MUSIC_ROOT" <<'PY'
+import math, struct, sys, wave, os
+root = sys.argv[1]
+tracks = [("01 测试曲目一.wav", 440.0, 2.0), ("测试专辑/02 测试曲目二.wav", 523.25, 1.5)]
+for name, freq, secs in tracks:
+    path = os.path.join(root, name)
+    rate, amp = 22050, 12000
+    with wave.open(path, "w") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate)
+        frames = bytearray()
+        for i in range(int(rate * secs)):
+            v = int(amp * math.sin(2 * math.pi * freq * i / rate))
+            frames += struct.pack("<hh", v, v)
+        w.writeframes(bytes(frames))
+PY
+    echo "  已生成测试曲库 ${MUSIC_ROOT}"
+fi
+
+export TRIM_APPDEST="$STAGE/target"
+export TRIM_PKGVAR="$STAGE/var"
+export TRIM_ETC="$STAGE/etc"
+export SOUNDBOX_PORT="$PORT"
+
+echo "== 2. 安装回调（install_callback）=="
+music_root="$MUSIC_ROOT" "$STAGE/cmd/install_callback" && ok "install_callback 返回 0" || bad "install_callback 失败"
+[ -f "$STAGE/etc/soundbox.conf" ] && ok "写入了 etc/soundbox.conf（$(cat "$STAGE/etc/soundbox.conf")）" || bad "缺 etc/soundbox.conf"
+grep -q "^MUSIC_ROOT=${MUSIC_ROOT}$" "$STAGE/etc/soundbox.conf" 2>/dev/null && ok "配置里记下了向导传入的音乐目录" || bad "音乐目录没写进配置"
+
+echo "== 3. 启动（cmd/main start）=="
+"$STAGE/cmd/main" start || bad "main start 失败（见下）"
+"$STAGE/cmd/main" status && ok "main status 报告 running" || bad "main status 未报告 running"
+
+BASE="http://127.0.0.1:${PORT}"
+echo "== 4. HTTP 断言 =="
+health="$(curl -fsS --max-time 5 "${BASE}/nas/api/health" 2>/dev/null)"
+if [ -n "$health" ]; then ok "健康检查：${health}"; else bad "健康检查无响应"; fi
+
+lib="$(curl -fsS --max-time 30 "${BASE}/nas/api/library" 2>/dev/null)"
+if [ -n "$lib" ]; then
+    count="$(printf '%s' "$lib" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(Array.isArray(t)?t.length:(t.length||0))}catch(e){console.log("parse-error")}})')"
+    if [ "$count" = "parse-error" ]; then bad "曲库接口返回的不是合法 JSON"; else
+        [ "$count" -ge 2 ] 2>/dev/null && ok "曲库扫描到 ${count} 首测试曲目" || bad "曲库只扫到 ${count} 首（期望 ≥2）"
+    fi
+else bad "曲库接口无响应"; fi
+
+home_size="$(curl -fsS --max-time 5 "${BASE}/" 2>/dev/null | wc -c | tr -d ' ')"
+[ "$home_size" -gt 1000 ] 2>/dev/null && ok "首页 index.html 正常返回（${home_size} 字节）" || bad "首页异常（${home_size} 字节）"
+
+asset="$(printf '%s' "$home_size" >/dev/null; curl -fsS --max-time 5 "${BASE}/runtime-config.js" 2>/dev/null | head -c 60)"
+[ -n "$asset" ] && ok "静态资源 runtime-config.js 返回正常" || bad "静态资源拿不到"
+
+# Range 音频流（播放器 seek 依赖它）
+track_id="$(printf '%s' "$lib" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(t[0]&&(t[0].id??t[0].songId)||"")}catch(e){console.log("")}})')"
+if [ -n "$track_id" ]; then
+    range_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -r 0-1023 "${BASE}/nas/api/stream/${track_id}" 2>/dev/null)"
+    [ "$range_code" = "206" ] && ok "音频流支持 Range（HTTP 206）" || bad "音频流 Range 返回 ${range_code}（期望 206）"
+else
+    bad "曲目里取不到 id，跳过 Range 检查"
+fi
+
+echo "== 5. 停止（cmd/main stop）=="
+"$STAGE/cmd/main" stop && ok "main stop 返回 0" || bad "main stop 失败"
+sleep 1
+"$STAGE/cmd/main" status >/dev/null 2>&1 && bad "stop 后 status 仍报 running" || ok "stop 后 status 报 stopped"
+
+echo
+echo "结果：通过 ${PASS} 项，失败 ${FAIL} 项"
+if [ "$KEEP" -eq 0 ]; then rm -rf "$STAGE"; else echo "现场保留在 ${STAGE}"; fi
+[ "$FAIL" -eq 0 ] || exit 1

@@ -1,0 +1,15 @@
+appname=soundbox
+version=0.0.0
+display_name=音舱
+desc=本地曲库音乐播放器，直读 NAS 音乐目录，不联任何在线音源
+source=thirdparty
+platform=all
+maintainer=qiezechuan
+maintainer_url=https://github.com/qiezechuan/soundbox
+os_min_version=1.0.0
+install_dep_apps=nodejs_v24
+service_port=8099
+checkport=true
+ctl_stop=true
+desktop_uidir=ui
+desktop_applaunchname=soundbox.Application

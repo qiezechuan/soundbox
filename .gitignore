@@ -116,6 +116,9 @@ public/nebbia-strokes.json
 server/.cache/
 *.fpk
 build-out/
+# fpk 打包/模拟安装的中间现场
+.fpk-build/
+.fpk-test/
 
 # 本地运行时与构建缓存
 temp/
