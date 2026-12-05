@@ -16,14 +16,8 @@ interface PlatformDep {
 }
 
 const PLATFORM_DEPS: PlatformDep[] = [
-    { name: '@neteasecloudmusicapienhanced/api', docker: 'deploy/docker/netease-api/package.json' },
-    { name: 'kugoumusicapi', docker: 'deploy/docker/kugou-api/package.json' },
-    // 只有网页版调用，没有 Docker 部署，钉在根 package.json 即可。
-    { name: 'bodian-music-api', docker: null },
-    { name: 'qishui-music-api', docker: null },
-    { name: 'youtubei.js', docker: null },
-    { name: 'googlevideo', docker: null },
-    { name: 'bgutils-js', docker: null },
+    // 在线音源剥离后已没有平台依赖要钉：这里保持空表，将来再加平台时照原来的
+    // `{ name, docker }` 登记即可，下面的检查与 Docker 一致性比对会自动生效。
 ];
 
 // android/app/build.gradle 的 versionCodeOf 只认 A.B.C 或 A.B.C.D。
@@ -184,7 +178,10 @@ function main(): void {
     // 测试版的 code 在 package.json 里显式写着，名字推不出来（见第 3 条检查）。
     const code = Number.isInteger(pkg.androidVersionCode) ? pkg.androidVersionCode : versionCodeOf(pkg.version);
     const shownVersion = typeof pkg.displayVersion === 'string' && pkg.displayVersion.trim() ? pkg.displayVersion.trim() : pkg.version;
-    console.log(`版本约束检查通过：${shownVersion} → versionCode ${code}；平台依赖 ${PLATFORM_DEPS.length} 个钉死，Docker 部署版本一致`);
+    const platformNote = PLATFORM_DEPS.length
+        ? `平台依赖 ${PLATFORM_DEPS.length} 个钉死，Docker 部署版本一致`
+        : '没有平台依赖需要钉版本';
+    console.log(`版本约束检查通过：${shownVersion} → versionCode ${code}；${platformNote}`);
 }
 
 // 只有直接 `node ci/checkVersionPolicy.ts` 才跑检查；被单测 import 时不产生副作用。
