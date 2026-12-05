@@ -84,6 +84,24 @@ read_conf() {
     printf '%s' "${value:-$default}"
 }
 
+# 端口来源优先级：系统注入的 TRIM_SERVICE_PORT → 环境变量 SOUNDBOX_PORT
+#   → etc/soundbox.conf 里的 PORT（安装向导/应用设置里填的）→ 默认 8099
+# 运行时注入优先，保证应用中心探活、测试用临时端口能生效；没注入时才用配置文件里的值。
+case "${TRIM_SERVICE_PORT:-}" in
+    ''|*[!0-9]*) : ;;
+    *) PORT="$TRIM_SERVICE_PORT" ;;
+esac
+case "${SOUNDBOX_PORT:-}" in
+    ''|*[!0-9]*) : ;;
+    *) PORT="$SOUNDBOX_PORT" ;;
+esac
+if [ -z "${TRIM_SERVICE_PORT:-}" ] && [ -z "${SOUNDBOX_PORT:-}" ]; then
+    PORT="$(read_conf PORT 8099)"
+fi
+case "$PORT" in
+    ''|*[!0-9]*) PORT=8099 ;;
+esac
+
 is_running() {
     [ -f "$PID_FILE" ] || return 1
     local pid

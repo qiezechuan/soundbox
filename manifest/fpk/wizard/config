@@ -1,15 +1,36 @@
 [
     {
-        "stepTitle": "修改音乐目录",
+        "stepTitle": "音乐目录",
         "items": [
             {
                 "type": "text",
                 "field": "wizard_music_root",
                 "label": "音乐库根目录",
                 "initValue": "/vol1/1000/Music",
-                "placeholder": "填 NAS 上的音乐目录绝对路径",
-                "tip": "保存后会重启服务并重新扫描曲库",
-                "rules": [],
+                "placeholder": "在「文件管理」里右键音乐文件夹 → 详细信息 → 复制原始路径",
+                "tip": "保存后会重启服务并重新扫描曲库；音舱会自动申请该目录的只读权限，若失败请在 应用设置 → 允许访问的文件夹 里手动添加。",
+                "rules": [
+                    { "required": true, "message": "请填写音乐目录在 NAS 上的绝对路径" }
+                ],
+                "options": []
+            }
+        ]
+    },
+    {
+        "stepTitle": "服务端口",
+        "items": [
+            {
+                "type": "text",
+                "field": "wizard_port",
+                "label": "Web 端口",
+                "initValue": "8099",
+                "placeholder": "1024-65535",
+                "tip": "改动端口后桌面图标会自动指向新端口，服务会重启一次。",
+                "rules": [
+                    { "required": true, "message": "请填写端口号" },
+                    { "pattern": "^[0-9]+$", "message": "端口必须是数字" },
+                    { "min": 4, "max": 5, "message": "端口为 4~5 位数字" }
+                ],
                 "options": []
             }
         ]

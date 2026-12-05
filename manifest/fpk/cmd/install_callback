@@ -1,39 +1,119 @@
 #!/bin/bash
-# 安装后：准备数据目录、写入音乐目录配置
-# 向导字段 music_root 由应用中心以环境变量注入（同时兼容大小写两种写法）
+# 安装后：写配置（音乐目录 + 端口）、把端口同步到桌面入口与 manifest、给音乐目录授只读权限
+# 向导字段 wizard_music_root / wizard_port 由应用中心以同名环境变量注入。
 
 APPNAME="soundbox"
+APP_USER="$APPNAME"
+PKG_APPDEST="${TRIM_APPDEST:-/var/apps/${APPNAME}/target}"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
 PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
 CONF_FILE="${PKG_ETC}/${APPNAME}.conf"
+MANIFEST_FILE="/var/apps/${APPNAME}/manifest"
+UI_CONFIG="${PKG_APPDEST}/ui/config"
 DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
+DEFAULT_PORT="8099"
 
 log() { printf '[soundbox-install] %s\n' "$*"; }
 
-# 向导字段 wizard_music_root 由应用中心注入为同名环境变量；
-# 同时兼容历史字段名 music_root / MUSIC_ROOT，避免旧包或手工调用时丢配置。
-MUSIC_ROOT_VALUE="${wizard_music_root:-${music_root:-${MUSIC_ROOT:-}}}"
-# 去掉尾部斜杠：/vol1/1000/Music/ 与 /vol1/1000/Music 必须视为同一目录，
-# 否则缓存里的 root 比对不上，换目录后会误判成"目录变了"而反复重扫。
-while [ "${MUSIC_ROOT_VALUE%/}" != "$MUSIC_ROOT_VALUE" ]; do
-    MUSIC_ROOT_VALUE="${MUSIC_ROOT_VALUE%/}"
-done
+# 同一目录的两种写法必须落到同一个值上，否则服务端缓存比对会误判成"换目录"而反复重扫
+strip_slash() {
+    local v="$1"
+    while [ "${v%/}" != "$v" ]; do v="${v%/}"; done
+    printf '%s' "$v"
+}
+
+# ---------- 音乐目录 ----------
+# 兼容历史字段名 music_root / MUSIC_ROOT，避免旧包或手工调用时丢配置
+MUSIC_ROOT_VALUE="$(strip_slash "${wizard_music_root:-${music_root:-${MUSIC_ROOT:-}}}")"
 [ -n "$MUSIC_ROOT_VALUE" ] || MUSIC_ROOT_VALUE="$DEFAULT_MUSIC_ROOT"
+
+# ---------- 端口 ----------
+PORT_VALUE="${wizard_port:-${TRIM_SERVICE_PORT:-${SOUNDBOX_PORT:-${port:-}}}}"
+case "$PORT_VALUE" in
+    ''|*[!0-9]*) PORT_VALUE="$DEFAULT_PORT" ;;
+esac
+if [ "$PORT_VALUE" -lt 1024 ] || [ "$PORT_VALUE" -gt 65535 ]; then
+    log "端口 ${PORT_VALUE} 超出 1024-65535，回退默认 ${DEFAULT_PORT}"
+    PORT_VALUE="$DEFAULT_PORT"
+fi
 
 mkdir -p "$PKG_VAR" "$PKG_VAR/cache" "$PKG_ETC"
 
 if [ -f "$CONF_FILE" ]; then
-    # 升级/重装：保留已有配置，不覆盖用户设置
+    # 升级/重装：只在用户本次确实填了新值时才覆盖，否则保留原配置
     log "沿用已有配置 ${CONF_FILE}"
-else
-    cat > "$CONF_FILE" <<EOF
+    old_root="$(sed -n 's/^MUSIC_ROOT=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
+    old_port="$(sed -n 's/^PORT=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
+    [ -n "${wizard_music_root:-}" ] && [ -n "$MUSIC_ROOT_VALUE" ] && old_root="$MUSIC_ROOT_VALUE"
+    [ -n "${wizard_port:-}" ] && old_port="$PORT_VALUE"
+    [ -n "$old_root" ] || old_root="$DEFAULT_MUSIC_ROOT"
+    [ -n "$old_port" ] || old_port="$DEFAULT_PORT"
+    MUSIC_ROOT_VALUE="$old_root"
+    PORT_VALUE="$old_port"
+fi
+cat > "$CONF_FILE" <<CONF
 MUSIC_ROOT=${MUSIC_ROOT_VALUE}
-EOF
-    log "写入配置 ${CONF_FILE}（MUSIC_ROOT=${MUSIC_ROOT_VALUE}）"
-fi
+PORT=${PORT_VALUE}
+CONF
+log "写入配置 ${CONF_FILE}（MUSIC_ROOT=${MUSIC_ROOT_VALUE} PORT=${PORT_VALUE}）"
 
-if [ ! -d "$MUSIC_ROOT_VALUE" ]; then
-    log "提示：音乐目录 ${MUSIC_ROOT_VALUE} 当前不存在，安装后可在应用设置里修改"
-fi
+# 端口同步到桌面入口：飞牛桌面图标按 ui/config 的 port 打开，不同步会指向旧端口打不开
+sync_port() {
+    local port="$1"
+    if [ -f "$UI_CONFIG" ]; then
+        if sed "s/\"port\"[[:space:]]*:[[:space:]]*\"[0-9]*\"/\"port\": \"${port}\"/" "$UI_CONFIG" > "${UI_CONFIG}.tmp" 2>/dev/null \
+            && mv "${UI_CONFIG}.tmp" "$UI_CONFIG"; then
+            log "桌面入口端口已同步为 ${port}"
+        else
+            rm -f "${UI_CONFIG}.tmp"
+            log "警告：桌面入口端口同步失败（${UI_CONFIG}）"
+        fi
+    fi
+    # 应用中心按 manifest 的 service_port 做端口探活，不同步会判定"启动失败"
+    if [ -f "$MANIFEST_FILE" ]; then
+        if sed "s/^service_port=.*/service_port=${port}/" "$MANIFEST_FILE" > "${MANIFEST_FILE}.tmp" 2>/dev/null \
+            && mv "${MANIFEST_FILE}.tmp" "$MANIFEST_FILE"; then
+            log "manifest service_port 已同步为 ${port}"
+        else
+            rm -f "${MANIFEST_FILE}.tmp"
+            log "警告：manifest 端口同步失败（${MANIFEST_FILE}）"
+        fi
+    fi
+}
+sync_port "$PORT_VALUE"
+
+# ---------- 给音乐目录授只读权限 ----------
+# 应用以 soundbox 用户运行（run-as=package），NAS 个人目录默认 700 属于管理员，
+# 不授权就会 EACCES、曲库恒为 0 首。只加只读，不加写权限。
+grant_read() {
+    local dir="$1" user="$2"
+    [ -d "$dir" ] || { log "提示：音乐目录 ${dir} 当前不存在，装好后可在应用设置里改"; return 0; }
+    if su -s /bin/sh -c "ls \"\$1\" >/dev/null 2>&1" "$user" _ "$dir" 2>/dev/null; then
+        log "音乐目录已可被 ${user} 读取，无需授权"
+        return 0
+    fi
+    local as_root=""
+    if [ "$(id -u)" = "0" ]; then
+        as_root=""
+    elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        as_root="sudo -n"
+    else
+        log "警告：无 root 权限，无法自动授权 ${dir}；请在 应用设置 → 允许访问的文件夹 里手动添加"
+        return 0
+    fi
+    command -v setfacl >/dev/null 2>&1 || { log "警告：系统缺少 setfacl，请在应用设置里手动授权 ${dir}"; return 0; }
+    # 目录本身 + 递归已有内容；-d 让以后新增的歌曲也继承只读权限
+    $as_root setfacl -R -m "u:${user}:rX" "$dir" 2>/dev/null
+    $as_root setfacl -R -d -m "u:${user}:rX" "$dir" 2>/dev/null
+    if su -s /bin/sh -c "ls \"\$1\" >/dev/null 2>&1" "$user" _ "$dir" 2>/dev/null; then
+        log "已给 ${user} 授予 ${dir} 的只读权限"
+    else
+        log "警告：自动授权 ${dir} 未成功，请在 应用设置 → 允许访问的文件夹 里手动添加"
+    fi
+}
+case "$MUSIC_ROOT_VALUE" in
+    /vol*|/mnt/*|/media/*) grant_read "$MUSIC_ROOT_VALUE" "$APP_USER" ;;
+    *) log "音乐目录 ${MUSIC_ROOT_VALUE} 不在期望的 NAS 路径下，跳过自动授权" ;;
+esac
 
 exit 0
