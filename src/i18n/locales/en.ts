@@ -1941,7 +1941,7 @@ export default {
     "qrDiagnosticsCopy": "Copy diagnostics",
     "qrDiagnosticsReport": "Report on GitHub",
     "qrDiagnosticsPasteHint": "Paste the diagnostics Folia copied here, and briefly describe what happened (network, whether a proxy was on, etc.).",
-    "qrReportWebDeployment": "This is a problem with this web deployment: the site has no music platform API configured, or cannot reach it. Please give the diagnostics to whoever deployed this site; if that is you, check VITE_*_API_BASE against the deployment docs and rebuild. If you just want to use Folia, download the official desktop app.",
+    "qrReportWebDeployment": "This is a problem with this web deployment: the site has no working music platform backend, or cannot reach it. Please give the diagnostics to whoever deployed this site; if that is you, serve the backend from the same origin with CORS enabled and redeploy. If you just want to use Folia, download the official desktop app.",
     "qrReportUnofficialBuild": "You are not using an official Folia build or one of the documented self-hosting setups (it may be repackaged or modified by someone else). Please report problems to whoever provided it. Official builds are on GitHub Releases.",
     "qrSelfCheckTitle": "Automatic check",
     "qrSelfCheckRunning": "Checking the network and the local service…",

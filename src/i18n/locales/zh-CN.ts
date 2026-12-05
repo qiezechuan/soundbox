@@ -1941,7 +1941,7 @@ export default {
     "qrDiagnosticsCopy": "复制诊断信息",
     "qrDiagnosticsReport": "去 GitHub 反馈",
     "qrDiagnosticsPasteHint": "请把 Folia 复制的诊断信息粘贴在这里，并简单描述当时的情况（网络环境、是否开了代理等）。",
-    "qrReportWebDeployment": "这是网页版部署的问题：这个网站没有配置音乐平台的 API 服务，或者连不上它。请把诊断报告交给这个网站的部署者；如果你就是部署者，请按部署文档检查 VITE_*_API_BASE 并重新构建。只想直接使用的话，可以下载官方桌面版。",
+    "qrReportWebDeployment": "这是网页版部署的问题：这个网站没有可用的音乐平台后端，或者连不上它。请把诊断报告交给这个网站的部署者；如果你就是部署者，请让后端与页面同源、允许跨域访问，然后重新部署。只想直接使用的话，可以下载官方桌面版。",
     "qrReportUnofficialBuild": "你正在使用的不是 Folia 官方构建的版本，也不是文档里的自部署方式（可能是他人打包或修改过的版本），问题请反馈给提供这个版本的人。官方版本请从 GitHub Releases 下载。",
     "qrSelfCheckTitle": "自动检查",
     "qrSelfCheckRunning": "正在检查网络与本地服务…",
