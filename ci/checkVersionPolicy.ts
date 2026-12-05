@@ -17,7 +17,6 @@ interface PlatformDep {
 
 const PLATFORM_DEPS: PlatformDep[] = [
     { name: '@neteasecloudmusicapienhanced/api', docker: 'deploy/docker/netease-api/package.json' },
-    { name: '@yakult-green-tea/qq-music-api', docker: 'deploy/docker/qq-api/package.json' },
     { name: 'kugoumusicapi', docker: 'deploy/docker/kugou-api/package.json' },
     // 只有网页版调用，没有 Docker 部署，钉在根 package.json 即可。
     { name: 'bodian-music-api', docker: null },
