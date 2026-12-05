@@ -1,39 +1,111 @@
 #!/bin/bash
-# 修改配置后：写入新的音乐目录并重启服务（改目录必须重扫）
-# 向导字段 music_root 由应用中心以环境变量注入（同时兼容大小写两种写法）
+# 应用设置里改配置后：合并音乐目录/端口，同步桌面入口，授只读权限，然后重启服务
+# 向导字段 wizard_music_root / wizard_port 由应用中心以同名环境变量注入。
 
 APPNAME="soundbox"
+APP_USER="$APPNAME"
+PKG_APPDEST="${TRIM_APPDEST:-/var/apps/${APPNAME}/target}"
 PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
 CONF_FILE="${PKG_ETC}/${APPNAME}.conf"
+MANIFEST_FILE="/var/apps/${APPNAME}/manifest"
+UI_CONFIG="${PKG_APPDEST}/ui/config"
 CMD_MAIN="$(dirname "$0")/main"
+DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
+DEFAULT_PORT="8099"
 
 log() { printf '[soundbox-config] %s\n' "$*"; }
 
-# 向导字段 wizard_music_root 由应用中心注入为同名环境变量；
-# 同时兼容历史字段名 music_root / MUSIC_ROOT。
-MUSIC_ROOT_VALUE="${wizard_music_root:-${music_root:-${MUSIC_ROOT:-}}}"
-if [ -z "$MUSIC_ROOT_VALUE" ]; then
-    log "未收到 wizard_music_root，配置不变"
+strip_slash() {
+    local v="$1"
+    while [ "${v%/}" != "$v" ]; do v="${v%/}"; done
+    printf '%s' "$v"
+}
+
+old_root="$(sed -n 's/^MUSIC_ROOT=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
+old_port="$(sed -n 's/^PORT=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
+[ -n "$old_root" ] || old_root="$DEFAULT_MUSIC_ROOT"
+[ -n "$old_port" ] || old_port="$DEFAULT_PORT"
+
+new_root="$(strip_slash "${wizard_music_root:-${music_root:-${MUSIC_ROOT:-}}}")"
+new_port="${wizard_port:-${port:-${PORT:-}}}"
+case "$new_port" in
+    ''|*[!0-9]*) new_port="" ;;
+esac
+if [ -n "$new_port" ] && { [ "$new_port" -lt 1024 ] || [ "$new_port" -gt 65535 ]; }; then
+    log "端口 ${new_port} 超出 1024-65535，忽略本次端口修改"
+    new_port=""
+fi
+
+# 一个字段都没传就什么都不做，避免误清用户设置
+if [ -z "$new_root" ] && [ -z "$new_port" ]; then
+    log "未收到 wizard_music_root / wizard_port，配置不变"
     exit 0
 fi
 
-# 去掉尾部斜杠：同一目录的两种写法必须落到同一个值上，否则服务端缓存比对会误判
-while [ "${MUSIC_ROOT_VALUE%/}" != "$MUSIC_ROOT_VALUE" ]; do
-    MUSIC_ROOT_VALUE="${MUSIC_ROOT_VALUE%/}"
-done
+[ -n "$new_root" ] || new_root="$old_root"
+[ -n "$new_port" ] || new_port="$old_port"
 
 mkdir -p "$PKG_ETC" "$PKG_VAR"
-cat > "$CONF_FILE" <<EOF
-MUSIC_ROOT=${MUSIC_ROOT_VALUE}
-EOF
-log "已保存 MUSIC_ROOT=${MUSIC_ROOT_VALUE}"
+cat > "$CONF_FILE" <<CONF
+MUSIC_ROOT=${new_root}
+PORT=${new_port}
+CONF
+log "已保存 MUSIC_ROOT=${new_root} PORT=${new_port}"
 
-if [ ! -d "$MUSIC_ROOT_VALUE" ]; then
-    log "警告：目录不存在，曲库会为空"
-fi
+sync_port() {
+    local port="$1"
+    if [ -f "$UI_CONFIG" ]; then
+        if sed "s/\"port\"[[:space:]]*:[[:space:]]*\"[0-9]*\"/\"port\": \"${port}\"/" "$UI_CONFIG" > "${UI_CONFIG}.tmp" 2>/dev/null \
+            && mv "${UI_CONFIG}.tmp" "$UI_CONFIG"; then
+            log "桌面入口端口已同步为 ${port}"
+        else
+            rm -f "${UI_CONFIG}.tmp"
+            log "警告：桌面入口端口同步失败（${UI_CONFIG}）"
+        fi
+    fi
+    if [ -f "$MANIFEST_FILE" ]; then
+        if sed "s/^service_port=.*/service_port=${port}/" "$MANIFEST_FILE" > "${MANIFEST_FILE}.tmp" 2>/dev/null \
+            && mv "${MANIFEST_FILE}.tmp" "$MANIFEST_FILE"; then
+            log "manifest service_port 已同步为 ${port}"
+        else
+            rm -f "${MANIFEST_FILE}.tmp"
+            log "警告：manifest 端口同步失败（${MANIFEST_FILE}）"
+        fi
+    fi
+}
+sync_port "$new_port"
 
-# 重启让新目录立刻生效
+grant_read() {
+    local dir="$1" user="$2"
+    [ -d "$dir" ] || { log "警告：目录 ${dir} 不存在，曲库会为空"; return 0; }
+    if su -s /bin/sh -c "ls \"\$1\" >/dev/null 2>&1" "$user" _ "$dir" 2>/dev/null; then
+        return 0
+    fi
+    local as_root=""
+    if [ "$(id -u)" = "0" ]; then
+        as_root=""
+    elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        as_root="sudo -n"
+    else
+        log "警告：无 root 权限，无法自动授权 ${dir}；请在 应用设置 → 允许访问的文件夹 里手动添加"
+        return 0
+    fi
+    command -v setfacl >/dev/null 2>&1 || { log "警告：系统缺少 setfacl，请在应用设置里手动授权 ${dir}"; return 0; }
+    $as_root setfacl -R -m "u:${user}:rX" "$dir" 2>/dev/null
+    $as_root setfacl -R -d -m "u:${user}:rX" "$dir" 2>/dev/null
+    if su -s /bin/sh -c "ls \"\$1\" >/dev/null 2>&1" "$user" _ "$dir" 2>/dev/null; then
+        log "已给 ${user} 授予 ${dir} 的只读权限"
+    else
+        log "警告：自动授权 ${dir} 未成功，请在 应用设置 → 允许访问的文件夹 里手动添加"
+    fi
+}
+case "$new_root" in
+    /vol*|/mnt/*|/media/*) grant_read "$new_root" "$APP_USER" ;;
+    *) : ;;
+esac
+
+# 重启让新目录/新端口立刻生效
 if [ -x "$CMD_MAIN" ]; then
     "$CMD_MAIN" restart
 fi

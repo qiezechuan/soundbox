@@ -7,9 +7,30 @@
                 "field": "wizard_music_root",
                 "label": "音乐库根目录",
                 "initValue": "/vol1/1000/Music",
-                "placeholder": "填 NAS 上的音乐目录绝对路径，例如 /vol1/1000/Music",
-                "tip": "音舱直读这个目录，不做任何上传或在线音源；装好后也能在应用设置里改",
-                "rules": [],
+                "placeholder": "在「文件管理」里右键音乐文件夹 → 详细信息 → 复制原始路径，粘贴到这里",
+                "tip": "音舱直读这个目录，不做上传、不联在线音源。安装会对该目录授予音舱只读权限；若仍提示无权限，请在 应用设置 → 允许访问的文件夹 里手动添加一次。装好后也能在应用设置里改。",
+                "rules": [
+                    { "required": true, "message": "请填写音乐目录在 NAS 上的绝对路径" }
+                ],
+                "options": []
+            }
+        ]
+    },
+    {
+        "stepTitle": "服务端口",
+        "items": [
+            {
+                "type": "text",
+                "field": "wizard_port",
+                "label": "Web 端口",
+                "initValue": "8099",
+                "placeholder": "1024-65535",
+                "tip": "桌面图标和网页访问都用这个端口。8099 被占用时换成 8100、9100 等；装好后也能在应用设置里改。",
+                "rules": [
+                    { "required": true, "message": "请填写端口号" },
+                    { "pattern": "^[0-9]+$", "message": "端口必须是数字" },
+                    { "min": 4, "max": 5, "message": "端口为 4~5 位数字" }
+                ],
                 "options": []
             }
         ]
