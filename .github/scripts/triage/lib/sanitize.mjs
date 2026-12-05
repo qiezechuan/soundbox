@@ -9,7 +9,7 @@ const CREDENTIAL_PATTERNS = [
     [/^(\s*(?:set-)?cookie\s*[:=]).*$/gim, `$1 ${CREDENTIAL_PLACEHOLDER}`],
     [/^(\s*authorization\s*[:=]).*$/gim, `$1 ${CREDENTIAL_PLACEHOLDER}`],
     [/\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${CREDENTIAL_PLACEHOLDER}`],
-    // 网易云 / QQ 音乐的会话键：只擦 `键=值` 里的值，`hasMusicU: false` 这类布尔字段不受影响。
+    // 音乐平台账号的会话键：只擦 `键=值` 里的值，`hasMusicU: false` 这类布尔字段不受影响。
     [/\b(MUSIC_[UA]|__csrf|NMTID|qm_keyst|qqmusic_key|psrf_[a-z_]+|p_skey|skey|uin)=([^;\s&"']+)/gi, `$1=${CREDENTIAL_PLACEHOLDER}`],
     [/\bsk-[A-Za-z0-9]{20,}\b/g, CREDENTIAL_PLACEHOLDER],
     [/\b(?:ghp|gho|ghs|ghu)_[A-Za-z0-9]{20,}\b/g, CREDENTIAL_PLACEHOLDER],
@@ -57,7 +57,7 @@ export function prepareBodyForLlm(body, { headChars, tailChars, codeBlockMaxLine
 }
 
 // LLM 生成的文字写进评论前的无害化：不留链接、HTML、@提及和 #引用，防止被操纵去通知别人或贴钓鱼链接。
-// escapeMarkdown 为 true 时把 Markdown 符号转义而不是删掉，`VITE_NETEASE_API_BASE` 这类名字才不会被吃掉下划线。
+// escapeMarkdown 为 true 时把 Markdown 符号转义而不是删掉，`SOME_ENV_NAME` 这类名字才不会被吃掉下划线。
 export function neutralizeLlmText(text, maxChars, { escapeMarkdown = false } = {}) {
     let out = String(text ?? '')
         .replace(/!\[[^\]]*\]\([^)]*\)/g, '')

@@ -1941,7 +1941,7 @@ export default {
     "qrDiagnosticsCopy": "Sao chép chẩn đoán",
     "qrDiagnosticsReport": "Báo cáo trên GitHub",
     "qrDiagnosticsPasteHint": "Dán thông tin chẩn đoán Folia đã sao chép vào đây và mô tả ngắn sự cố (mạng, trạng thái proxy,...).",
-    "qrReportWebDeployment": "Đây là sự cố của bản triển khai web này: trang web chưa cấu hình API nền tảng âm nhạc hoặc không thể kết nối. Vui lòng gửi báo cáo chẩn đoán cho người triển khai trang web; nếu đó là bạn, hãy kiểm tra VITE_*_API_BASE theo tài liệu và build lại. Nếu chỉ muốn sử dụng trực tiếp, bạn nên tải bản ứng dụng desktop chính thức.",
+    "qrReportWebDeployment": "Đây là sự cố của bản triển khai web này: trang web không có backend nền tảng âm nhạc dùng được hoặc không thể kết nối. Vui lòng gửi báo cáo chẩn đoán cho người triển khai trang web; nếu đó là bạn, hãy phục vụ backend cùng origin và bật CORS rồi triển khai lại. Nếu chỉ muốn sử dụng trực tiếp, bạn nên tải bản ứng dụng desktop chính thức.",
     "qrReportUnofficialBuild": "Bạn đang sử dụng bản dựng không chính thức hoặc chưa theo hướng dẫn tự lưu trữ (có thể do người khác đóng gói hoặc chỉnh sửa). Vui lòng phản hồi vấn đề cho người cung cấp bản này. Bản chính thức luôn có tại GitHub Releases.",
     "qrSelfCheckTitle": "Tự động kiểm tra",
     "qrSelfCheckRunning": "Đang kiểm tra mạng và dịch vụ nội bộ…",

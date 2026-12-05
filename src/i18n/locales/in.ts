@@ -1941,7 +1941,7 @@ export default {
     "qrDiagnosticsCopy": "Salin diagnostik",
     "qrDiagnosticsReport": "Laporkan di GitHub",
     "qrDiagnosticsPasteHint": "Tempel info diagnostik yang disalin Folia di sini, dan jelaskan singkat apa yang terjadi (jaringan, apakah proxy aktif, dll.).",
-    "qrReportWebDeployment": "Ini masalah pada deployment web ini: situs ini belum mengatur API platform musik, atau tidak bisa menjangkaunya. Berikan info diagnostik kepada pihak yang men-deploy situs ini; jika itu kamu, periksa VITE_*_API_BASE sesuai dokumentasi deployment lalu build ulang. Jika hanya ingin memakai Folia, unduh aplikasi desktop resmi.",
+    "qrReportWebDeployment": "Ini masalah pada deployment web ini: situs ini tidak punya backend platform musik yang berfungsi, atau tidak bisa menjangkaunya. Berikan info diagnostik kepada pihak yang men-deploy situs ini; jika itu kamu, sajikan backend dari origin yang sama dengan CORS aktif lalu deploy ulang. Jika hanya ingin memakai Folia, unduh aplikasi desktop resmi.",
     "qrReportUnofficialBuild": "Kamu tidak memakai build resmi Folia maupun cara self-hosting yang terdokumentasi (mungkin dikemas ulang atau dimodifikasi orang lain). Laporkan masalah kepada pihak yang menyediakannya. Build resmi ada di GitHub Releases.",
     "qrSelfCheckTitle": "Pemeriksaan otomatis",
     "qrSelfCheckRunning": "Memeriksa jaringan dan layanan lokal…",

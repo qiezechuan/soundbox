@@ -184,7 +184,7 @@ export const resolveLoginReportRoute = (
     session: Pick<LibraryLoginSessionSnapshot, 'failure' | 'selfCheck'>,
 ): LibraryLoginReportRoute => {
     const remoteUnreachable = session.selfCheck?.status === 'done' && session.selfCheck.verdict.kind === 'remote-unreachable';
-    // 网页版一开始就失败（没配 VITE_*_API_BASE、Failed to fetch、跨域）几乎都是部署配置问题。
+    // 网页版一开始就失败（没有可用的后端、Failed to fetch、跨域）几乎都是部署配置问题。
     if (environment.web && (session.failure?.facts.step === 'start' || remoteUnreachable)) return 'web-deployment';
     if (environment.build === 'unofficial') return 'unofficial-build';
     return 'github';
