@@ -57,22 +57,14 @@
     "folium": "Folium 模组 API、模组设置、模组审查与模组管理",
     "general": "以上都不明显匹配：设置项、文档、其他"
   },
-  "aggregates": [
-    { "id": "qr-qq", "provider": "qq", "issue": 484, "maxAppVersion": "0.7.14" }
-  ],
+  "aggregates": [],
   "outOfScope": [
     { "id": "mobile-tv-native", "description": "Android / iOS / TV 原生客户端" }
   ],
   "providerRequest": {
-    "platformNames": [
-      "喜马拉雅", "酷我", "kuwo", "Apple Music", "苹果音乐", "YouTube Music", "YouTube", "油管",
-      "Spotify", "Tidal", "Deezer", "SoundCloud", "Bilibili", "B站", "哔哩哔哩", "咪咕", "migu",
-      "汽水音乐", "千千音乐", "5sing", "荔枝", "Qobuz", "Amazon Music", "Jellyfin", "Emby", "Plex"
-    ],
+    "platformNames": [],
     "appleMusicPattern": "apple\\s*music|苹果音乐",
-    "inProgress": [
-      { "pattern": "spotify|youtube\\s*music", "issue": 507 }
-    ]
+    "inProgress": []
   },
   "pausedAreas": [
     { "announcement": 506, "pathPrefixes": ["src/library/suites/", "src/components/"], "note": "library v2 重构" }

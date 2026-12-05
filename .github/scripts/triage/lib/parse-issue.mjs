@@ -122,6 +122,8 @@ const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const REQUEST_VERBS = /支持|接入|添加|加个|加入|增加|适配|对接|能不能|可以.*吗|support|add\b|integrat/i;
 
 // 平台请求的确定性兜底：提到受支持列表之外的平台名，并带有「支持 / 接入」一类的动词。
+// 本分支已移除在线音源，config.json 里的 `platformNames` 也一并退役（空数组），
+// 所以这条兜底现在恒为 false：平台类请求只由 LLM 的 `type=provider_request` 判定。
 export function detectProviderRequest(title, text, kind, providerConfig) {
     if (kind === 'bug' || kind === 'qr') return { isRequest: false, platforms: [] };
     const haystack = `${title ?? ''}\n${text}`;

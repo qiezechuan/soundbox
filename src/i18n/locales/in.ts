@@ -3992,7 +3992,7 @@ export default {
     "linuxManualUpdateNotice": "Linux tidak mendukung pembaruan otomatis. Unduh paket deb, rpm, atau tar.gz lengkap untuk memperbarui secara manual; hanya instalasi AUR stabil yang boleh memperbarui folia-major-bin melalui pengelola paket.",
     "manualUpdateNotice": "Catatan: Pembaruan otomatis tidak didukung di platform ini. Silakan unduh paket secara manual.",
     "unofficialBuildNotice": "Build tidak resmi: versi ini tidak dibangun oleh CI repositori Folia maupun di-deploy lewat cara self-hosting yang terdokumentasi (Docker, Vercel, Cloudflare), dan mungkin telah dimodifikasi atau tidak memiliki layanan backend. Hubungi pihak yang menyediakannya terlebih dahulu; build resmi ada di GitHub Releases.",
-    "selfHostedBuildNotice": "Self-hosted: dibangun dan di-hosting oleh pihak yang men-deploy, termasuk layanan backend platform musik. Hubungi pihak tersebut terlebih dahulu, dan laporkan di GitHub jika memang masalah Folia.",
+    "selfHostedBuildNotice": "Self-hosted: dibangun dan di-hosting oleh pihak yang men-deploy. Hubungi pihak tersebut terlebih dahulu, dan laporkan di GitHub jika memang masalah Folia.",
     "nowPlayingStatusHint": "Terhubung ke ws://localhost:9863/api/ws/lyric. Jalankan layanan now-playing terlebih dahulu.",
     "globalLyricTimelineOffset": "Offset Waktu Global",
     "settingsHeadingLyricTiming": "Waktu & filter",
@@ -6130,18 +6130,6 @@ export default {
         "info": "Info koleksi dan tindakan massal",
         "filter": "Filter koleksi ini"
       },
-      "signIn": {
-        "page": "Beranda",
-        "homeButton": "Login",
-        "pill": "Ganti penyedia musik online",
-        "window": "Jendela masuk",
-        "platforms": "Platform",
-        "tile": "Kode QR",
-        "steps": "Langkah",
-        "account": "Akun",
-        "actions": "Ganti dan keluar",
-        "signedInRow": "Platform yang sudah masuk"
-      },
       "lyricMatch": {
         "window": "Cocokkan Data",
         "header": "Lagu yang dicocokkan",
@@ -6229,7 +6217,6 @@ export default {
       "lyricsSettings": "Sumber lirik dan offset",
       "gridPaletteHotkey": "S di kisi",
       "settingsPage": "Halaman Opsi",
-      "signIn": "Masuk ke platform musik",
       "lyricMatch": "Jendela Cocokkan Data",
       "scratchpad": "Buku catatan"
     },

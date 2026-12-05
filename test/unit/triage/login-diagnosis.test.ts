@@ -211,11 +211,11 @@ describe('login diagnosis in issue triage', () => {
         expect(plan.upsert?.body).toContain('维护者会进一步排查');
     });
 
-    it('skips the LLM for old reports that get merged into the aggregate issue', async () => {
+    it('still asks the LLM for old reports now that the aggregate issue is retired', async () => {
         const { result, completeJson } = run({ title: '[QR login] qq login failed', body: report('qq', { appVersion: '0.7.10' }) }, { llmReply: { causes: [] } });
         const { plan } = await result;
-        expect(completeJson).not.toHaveBeenCalled();
-        expect(plan.close?.reason).toBe('qr-aggregate');
+        expect(completeJson).toHaveBeenCalled();
+        expect(plan.close).toBeNull();
     });
 
     it('diagnoses a report the author adds later and replies in a new comment', async () => {

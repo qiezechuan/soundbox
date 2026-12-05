@@ -3993,7 +3993,7 @@ export default {
     "linuxManualUpdateNotice": "提示：Linux 不支持自动更新。请下载完整的 deb、rpm 或 tar.gz 包手动升级；仅正式版且通过 AUR 安装的用户可使用包管理器升级 folia-major-bin。",
     "manualUpdateNotice": "提示：当前平台暂不支持自动更新，请下载安装包手动覆盖更新。",
     "unofficialBuildNotice": "非官方构建：这个版本既不是 Folia 仓库的 CI 构建的，也不是文档里的自部署方式（Docker、Vercel、Cloudflare），可能经过他人修改或缺少后端服务。遇到问题请先联系提供者，官方版本请从 GitHub Releases 下载。",
-    "selfHostedBuildNotice": "自部署版本：由部署者自行构建并托管，音乐平台的后端服务也由部署者配置。遇到问题请先联系部署者；确认是 Folia 本身的问题再到 GitHub 反馈。",
+    "selfHostedBuildNotice": "自部署版本：由部署者自行构建并托管。遇到问题请先联系部署者；确认是 Folia 本身的问题再到 GitHub 反馈。",
     "nowPlayingStatusHint": "固定连接 ws://localhost:9863/api/ws/lyric，请先在本机启动 now-playing 服务。",
     "globalLyricTimelineOffset": "全局时间偏移",
     "settingsHeadingLyricTiming": "时间与过滤",
@@ -6130,18 +6130,6 @@ export default {
         "info": "集合信息与批量操作",
         "filter": "本页筛选"
       },
-      "signIn": {
-        "page": "主页",
-        "homeButton": "登录",
-        "pill": "切换在线音乐平台",
-        "window": "登录窗口",
-        "platforms": "平台",
-        "tile": "二维码",
-        "steps": "步骤",
-        "account": "账号",
-        "actions": "切换与退出",
-        "signedInRow": "已登录的平台"
-      },
       "lyricMatch": {
         "window": "匹配歌词",
         "header": "正在匹配的歌",
@@ -6229,7 +6217,6 @@ export default {
       "lyricsSettings": "歌词来源与偏移",
       "gridPaletteHotkey": "网格上的 S 键",
       "settingsPage": "设置页面",
-      "signIn": "登录在线音乐平台",
       "lyricMatch": "匹配歌词窗口",
       "scratchpad": "速记簿"
     },
