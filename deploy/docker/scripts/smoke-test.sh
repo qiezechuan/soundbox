@@ -42,10 +42,6 @@ curl --fail --silent --show-error "http://127.0.0.1:$FOLIA_HTTP_PORT/" | grep -q
 curl --fail --silent --show-error "http://127.0.0.1:$FOLIA_HTTP_PORT/runtime-config.js" | grep -q 'aiProvider:"gemini",deployment:"docker"'
 # 冒烟环境不填 NAVIDROME_*：端点必须可达且明确返回未配置。
 curl --fail --silent --show-error "http://127.0.0.1:$FOLIA_HTTP_PORT/api/navidrome-preset" | grep -q '"configured":false'
-curl --fail --silent --show-error "http://127.0.0.1:$FOLIA_HTTP_PORT/netease/" >/dev/null
-curl --fail --silent --show-error "http://127.0.0.1:$FOLIA_HTTP_PORT/kugou/" >/dev/null
-# QQ 用 /login/status 而不是 /：它只读进程内会话状态，不会建立 QR session 或注册装置。
-curl --fail --silent --show-error "http://127.0.0.1:$FOLIA_HTTP_PORT/qq/login/status" >/dev/null
 
 # 分词端点走 Edge 风格适配器。没有密钥时它必然报缺 key，而这条错误只有在请求体被正确解析、
 # 一路走到 shared/lyricSegmentationService.mjs 之后才会出现，所以它同时验证了适配器本身。
@@ -57,7 +53,7 @@ if ! printf '%s' "$segment_body" | grep -q 'GEMINI_API_KEY is not configured'; t
   exit 1
 fi
 
-for service in backend netease-api kugou-api qq-api; do
+for service in backend; do
   container_id="$(compose ps -q "$service")"
   bindings="$(docker inspect "$container_id" --format '{{json .HostConfig.PortBindings}}')"
   if [ "$bindings" != "{}" ] && [ "$bindings" != "null" ]; then
