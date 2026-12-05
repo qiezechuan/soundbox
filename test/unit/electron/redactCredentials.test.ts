@@ -26,11 +26,6 @@ describe('redactCredentials', () => {
         expect(redactCredentials('{"hasLoginCookie":true}')).toBe('{"hasLoginCookie":true}');
     });
 
-    it('blanks known login cookies wherever they turn up', () => {
-        expect(redactCredentials('set MUSIC_U=abc123; MUSIC_A_T=1 and qm_keyst=Q_H_L_x, psrf_qqaccess_token=T'))
-            .toBe('set MUSIC_U=<redacted>; MUSIC_A_T=<redacted> and qm_keyst=<redacted>, psrf_qqaccess_token=<redacted>');
-    });
-
     it('leaves lines without credentials and non-strings alone', () => {
         expect(redactCredentials('[HiFi] load failed {"errorCode":"DEVICE_BUSY"} 192.168.1.4')).toBe('[HiFi] load failed {"errorCode":"DEVICE_BUSY"} 192.168.1.4');
         expect(redactCredentials('')).toBe('');

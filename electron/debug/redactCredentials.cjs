@@ -7,33 +7,8 @@
 
 const REDACTED = '<redacted>';
 
-const fs = require('fs');
-const path = require('path');
-
-/**
- * 登录态的 Cookie 名：各平台在自己的目录里放一个 credentialCookies.cjs（导出名字数组），这里逐个目录找来合起来，
- * 不在这里写平台。读不到的目录跳过：少认几个名字时地址里的 cookie= 和 Cookie 头照样会被换掉。
- */
-const loadCredentialCookieNames = (root = path.join(__dirname, '..')) => {
-    let folders = [];
-    try {
-        folders = fs.readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
-    } catch {
-        return [];
-    }
-    return folders.flatMap((folder) => {
-        const file = path.join(root, folder, 'credentialCookies.cjs');
-        if (!fs.existsSync(file)) return [];
-        try {
-            const names = require(file);
-            return Array.isArray(names) ? names.filter(name => typeof name === 'string' && /^\w+$/.test(name)) : [];
-        } catch {
-            return [];
-        }
-    });
-};
-
-const CREDENTIAL_COOKIE_NAMES = loadCredentialCookieNames();
+// soundbox：纯本地，没有平台账号也就没有平台 Cookie；原来按 electron/<平台>/credentialCookies.cjs
+// 收集 Cookie 名的那条规则跟着平台目录一起没了。地址里的 cookie= 与 Cookie 头照样照上面换掉。
 
 const RULES = [
     // 地址里的 ?cookie= / &cookie=：到下一个 & 或行尾。解码过的值里有空格和分号（"MUSIC_U=…; os=pc"），不能停在空白上。
@@ -42,10 +17,6 @@ const RULES = [
     [/((?:^|[^\w])["']?(?:set-)?cookie["']?\s*:\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/gim, `$1"${REDACTED}"`],
     // 没加引号的 Cookie / Set-Cookie 头：到行尾。加了引号的是上一条的字段，已经换过了。
     [/(^|[\s{,;])((?:set-)?cookie:(?!\s*["'])\s*)[^\r\n]*/gim, `$1$2${REDACTED}`],
-    // 散落在别处的登录 Cookie：名字=值。一个名字都没找到时没有这一条（空的 (?:) 会配上每一个 =）。
-    ...(CREDENTIAL_COOKIE_NAMES.length > 0
-        ? [[new RegExp(`(\\b(?:${CREDENTIAL_COOKIE_NAMES.join('|')})=)[^;&\\s"',]+`, 'g'), `$1${REDACTED}`]]
-        : []),
 ];
 
 /** 一行日志去掉凭据的值；不是字符串原样返回。 */

@@ -24,14 +24,16 @@ describe('own word timing', () => {
     });
 
     it('falls back to the default source for a preferred source not on offer', () => {
-        expect(firstLyricSourceAsked('spotify', 'appleMusic')).toBe('qq');
+        // soundbox：默认源是 AMLL DB，离线也照样问得到。
+        expect(firstLyricSourceAsked('spotify', 'appleMusic')).toBe('amll');
         expect(settlesOnOwnWordTiming(appleCheck, 'spotify')).toBe(false);
     });
 
     it('does not ask a preferred source that has lines only', () => {
         useOnlineProviderAccountStore.getState().updateAccount('spotify', { user: { id: 'me', nickname: 'me' } });
-        expect(asksBeforeOwnWordTiming('appleMusic', 'spotify')).toBe(false);
-        expect(settlesOnOwnWordTiming(appleCheck, 'spotify')).toBe(true);
+        // 只剩 AMLL DB 时 Spotify 不在候选里，直接问默认源；行级源（linesOnly）才不问。
+        expect(asksBeforeOwnWordTiming('spotify', 'spotify')).toBe(false);
+        expect(settlesOnOwnWordTiming({ ...appleCheck, ownSource: 'spotify' }, 'spotify')).toBe(true);
     });
 
     it('keeps nothing when the listener turned it off, the lyrics have no words, or the platform does not ask for it', () => {

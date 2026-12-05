@@ -4859,12 +4859,6 @@ async function clearCoverCacheDirectory() {
   }
 }
 
-const { createNetworkRecorder } = require('./networkRecorder.cjs');
-
-// 主线程里内嵌后端的出站连接记录：要在它们发出请求之前开始订阅。工作线程里发出的请求另有一份记录（见 networkRecorder.cjs）。
-const networkRecorder = createNetworkRecorder();
-networkRecorder.start();
-
 function broadcastToWindows(channel, payload) {
   BrowserWindow.getAllWindows().forEach((win) => {
     if (!win.isDestroyed()) {

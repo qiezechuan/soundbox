@@ -116,3 +116,7 @@ public/nebbia-strokes.json
 server/.cache/
 *.fpk
 build-out/
+
+# 本地运行时与构建缓存
+temp/
+dist/

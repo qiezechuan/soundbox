@@ -17,7 +17,6 @@ import PlayerPanel from './components/app/PlayerPanel';
 import ThemeQuickEditorHost from './components/panelTab/ThemeQuickEditor';
 import AppDialogs from './components/app/dialogs/AppDialogs';
 import { useProviderSignOut } from './components/app/dialogs/useProviderSignOut';
-import LoginHost from './components/login/LoginHost';
 import { useSettingsDialogModel } from './components/app/dialogs/useSettingsDialogModel';
 import AppOverlays from './components/app/overlays/AppOverlays';
 import PonderHost from './components/ponder/PonderHost';
@@ -90,7 +89,6 @@ import { createLibraryAccountSwitchCleanupPort } from './library/app/createLibra
 import { useAppWallToolsHost } from './components/app/wall-tools/useAppWallToolsHost';
 import { useRemoteQueueCommands } from './components/app/playback/bridges/useRemoteQueueCommands';
 import { selectAccountSyncPending, useLibraryAccountProviders, useLibraryAccountSelector } from './library/core/account/useLibraryAccount';
-import { syncAccountData } from './components/login/syncAccountData';
 import { resolveActiveProviderSummary } from './library/core/account/accountRules';
 import { useAppPreferences } from './hooks/useAppPreferences';
 import { useElectronPlaybackBridge } from './components/app/playback/bridges/useElectronPlaybackBridge';
@@ -805,11 +803,6 @@ export default function App() {
     // （resolveSongLiked → omni.isSongLiked）经 getState 读各平台的 likedSongIds，账户摘要里没有它，
     // 只订阅 controller 快照的话收藏之后心形不会当场更新。取值没有用处。
     useOnlineProviderAccountStore(state => state.accounts);
-    // 面板账户页的「同步数据」：经账户 controller 同步当前平台（和登录窗口账号那一幅同一条路，同一时间一个）。
-    const isProviderSyncing = useLibraryAccountSelector(accountController, selectAccountSyncPending);
-    const handleActiveProviderSyncData = useCallback(() => {
-        void syncAccountData(accountController, activeProviderId, t);
-    }, [accountController, activeProviderId, t]);
     const refreshActiveProviderPlaylists = useCallback(
         () => omni.refreshProviderPlaylists(activeProviderId),
         [activeProviderId],
@@ -2323,8 +2316,6 @@ export default function App() {
         moveQueueSongToNext,
         saveCurrentQueueAsLocalPlaylist,
         accountController,
-        handleSyncData: handleActiveProviderSyncData,
-        isSyncing: isProviderSyncing,
         handleToggleDaylight: toggleDaylightMode,
         // Derived inside the hook, but these are the sources only App.tsx holds.
         isLocalSongLiked,
@@ -3007,8 +2998,6 @@ export default function App() {
             />
 
             <AppDialogs model={appDialogsModel} />
-            {/* 登录窗口挂在最外层：每个资料库界面（网格、Bravais、文本）都用 openLoginWindow 打开同一个窗口。 */}
-            <LoginHost account={accountController} />
             {signOutDialog}
             {/* 首次启动的免费软件声明：排在所有启动弹窗最前面，每个安装只弹一次。 */}
             <FreeSoftwareNoticeModal

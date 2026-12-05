@@ -340,51 +340,6 @@ describe('cachePlayedTrackAssets', () => {
     // track is not read here and nothing of it goes to the media cache: the provider is asked to
     // keep the file the song played from, and a separation waiting for the song is told. The cover
     // is kept like any other.
-    describe('for a provider with a cache of its own', () => {
-        const spotifySong = {
-            ...onlineSong, sourceRef: { kind: 'online', providerId: 'spotify', mediaId: '4cOdK2wGLETKBW3PvgPWqT' },
-        } as unknown as SongResult;
-        const src = 'folia-spotify://audio/4cOdK2wGLETKBW3PvgPWqT?k=1';
-        const desktop = (answers: Record<string, boolean>) => {
-            const asked: Array<[string, unknown]> = [];
-            vi.stubGlobal('window', { electron: { spotifyRequest: async (operation: string, params: unknown) => {
-                asked.push([operation, params]);
-                return { ok: true, data: answers[operation] };
-            } } });
-            return asked;
-        };
-
-        it('has the provider keep the played track, and writes none of it to the media cache', async () => {
-            const asked = desktop({ audio_kept: false, audio_keep: true });
-
-            const written = await cachePlayedTrackAssets(spotifySong, src);
-
-            expect(written).toEqual({ audio: true, cover: true });
-            expect(asked).toEqual([['audio_kept', { url: src }], ['audio_keep', { url: src, limitBytes: 4096 }]]);
-            expect(notifyAudioCached).toHaveBeenCalledWith(getSongResourceCacheKey('audio', spotifySong), src);
-            expect(saveAudioBlob).not.toHaveBeenCalled();
-            expect(fetch).toHaveBeenCalledTimes(1);
-            expect(fetch).toHaveBeenCalledWith('https://cdn.example/cover.jpg', { mode: 'cors' });
-        });
-
-        it('asks for nothing more when the provider already keeps the track', async () => {
-            const asked = desktop({ audio_kept: true, audio_keep: true });
-
-            const written = await cachePlayedTrackAssets(spotifySong, src);
-
-            expect(written).toEqual({ audio: false, cover: true });
-            expect(asked).toEqual([['audio_kept', { url: src }]]);
-            expect(notifyAudioCached).not.toHaveBeenCalled();
-        });
-
-        it('reports nothing written when the provider could not keep it', async () => {
-            desktop({ audio_kept: false, audio_keep: false });
-
-            expect(await cachePlayedTrackAssets(spotifySong, src)).toEqual({ audio: false, cover: true });
-            expect(notifyAudioCached).not.toHaveBeenCalled();
-            expect(saveAudioBlob).not.toHaveBeenCalled();
-        });
-    });
 
     // The P15 case: the cover was pruned while the audio survived, and the cover has to come back
     // without waiting for the audio to go missing too.

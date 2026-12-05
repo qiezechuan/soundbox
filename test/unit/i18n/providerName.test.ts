@@ -7,29 +7,24 @@ import { listOnlineMusicProviders } from '@/services/onlineMusic/providerRegistr
 
 // test/unit/i18n/providerName.test.ts
 // A provider names itself in the interface through `shortNameKey` (`onlineProviderName.<id>`), and the
-// interface translates it. These pin that every registered provider has that key in every language
-// (otherwise the English interface would fall back to the platform's own, usually Chinese, name),
-// and that the Mandarin names live in the Mandarin bundle.
+// interface translates it. These pin that the bundles carry exactly the names of the providers that are
+// actually registered —— soundbox 不注册任何在线平台，所以四份文案里也不该再留着平台名。
 
 type Bundle = { onlineProviderName?: Record<string, string> };
 const names = (bundle: unknown): Record<string, string> => (bundle as Bundle).onlineProviderName ?? {};
 
 describe('provider names in the locale bundles', () => {
-    it('has a short name for every registered provider, in every language', () => {
+    it('carries a short name for every registered provider, in every language', () => {
         const ids = listOnlineMusicProviders().map(provider => provider.id).sort();
-        expect(ids.length).toBeGreaterThan(0);
         for (const bundle of [en, zhCN, ind, vi]) {
             expect(Object.keys(names(bundle)).sort()).toEqual(ids);
         }
     });
 
-    it('keeps the Mandarin names in the Mandarin bundle', () => {
-        expect(names(zhCN)).toMatchObject({
-            netease: '网易云',
-            kugou: '酷狗',
-            qq: 'QQ音乐',
-            bodian: '波点',
-            qishui: '汽水',
-        });
+    it('leaves no platform name behind now that no online provider is registered', () => {
+        expect(listOnlineMusicProviders()).toHaveLength(0);
+        for (const bundle of [en, zhCN, ind, vi]) {
+            expect(names(bundle)).toEqual({});
+        }
     });
 });

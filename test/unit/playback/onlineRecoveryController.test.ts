@@ -50,8 +50,9 @@ const otherSong: SongResult = {
 const ref = <T,>(value: T) => ({ current: value });
 
 // QQ mints a fresh vkey/guid per request, so consecutive refreshes of one file differ only in query.
+// soundbox：串流地址来自用户自己的服务器（Navidrome 之类），query 里的令牌每次刷新都换。
 const streamUrl = (vkey: string) =>
-    `http://isure.stream.qqmusic.qq.com/M800004Th6td4LaoZs004Th6td4LaoZs.mp3?guid=${vkey}&vkey=${vkey}&uin=1&fromtag=8`;
+    `https://nas.test/stream/abc.mp3?guid=${vkey}&vkey=${vkey}&uin=1&fromtag=8`;
 
 const createController = (audioSrc: string, {
     currentSong = song,
@@ -110,12 +111,8 @@ describe('online playback recovery bounds', () => {
     it('keys retries on the media path so a re-minted stream token cannot restart the loop', () => {
         expect(getOnlineRecoveryKey(streamUrl('one'))).toBe(getOnlineRecoveryKey(streamUrl('two')));
         expect(getOnlineRecoveryKey(streamUrl('one')))
-            .toBe('http://isure.stream.qqmusic.qq.com/M800004Th6td4LaoZs004Th6td4LaoZs.mp3');
-        // YouTube Music 的地址每次请求都换一把 key：同一首歌必须落在同一个重试 key 上。
-        expect(getOnlineRecoveryKey('folia-ytm://audio/m9SMT5ipbxk?k=one'))
-            .toBe(getOnlineRecoveryKey('folia-ytm://audio/m9SMT5ipbxk?k=two'));
-        expect(getOnlineRecoveryKey('folia-ytm://audio/m9SMT5ipbxk?k=one'))
-            .not.toBe(getOnlineRecoveryKey('folia-ytm://audio/ZRtdQ81jPUQ?k=one'));
+            .toBe('https://nas.test/stream/abc.mp3');
+        // 不是 http(s) 的地址（blob: 或平台自己的协议）没有可剥的令牌，原样作 key。
         expect(getOnlineRecoveryKey('blob:folia/abc')).toBe('blob:folia/abc');
         expect(getOnlineRecoveryKey(null)).toBeNull();
     });

@@ -20,12 +20,12 @@ describe('album cover art', () => {
         expect(items.map(item => item.coverArt)).toEqual(Array(3).fill({ mode: 'mosaic', url: 'c.jpg?param=512y512' }));
     });
 
-    it('makes a mosaic when Netease hands the same cover out from different pN hosts', () => {
-        // 专辑 2992200：25 首在 p2，第 17 首在 p1，路径一样。
-        const path = '.music.126.net/A8cekRECAnzfAG1TbKWoew==/109951171002613452.jpg';
+    // soundbox：封面主机不再按平台改写，判断只看地址本身。
+    it('makes a mosaic when the tracks carry more than one cover address', () => {
+        const path = 'covers/album-2992200.jpg';
         const items = assignAlbumCoverArt(
-            [track('a', `https://p2${path}`), track('b', `https://p1${path}?param=128y128`), track('c', `http://p2${path}`)],
-            `https://p2${path}?param=512y512`,
+            [track('a', `https://nas.test/${path}`), track('b', `https://nas.test/${path}`), track('c', `https://nas.test/${path}?param=128y128`)],
+            `https://nas.test/${path}`,
         );
         expect(items.map(item => item.coverArt?.mode)).toEqual(['mosaic', 'mosaic', 'mosaic']);
     });

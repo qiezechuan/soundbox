@@ -98,8 +98,6 @@ export type PlayerPanelDeps = {
     moveQueueSongToNext: UnifiedPanelProps['queue']['onMoveSongToNext'];
     saveCurrentQueueAsLocalPlaylist: UnifiedPanelProps['library']['onSaveCurrentQueueAsPlaylist'];
     accountController: UnifiedPanelProps['account']['accountController'];
-    handleSyncData: UnifiedPanelProps['account']['onSyncData'];
-    isSyncing: UnifiedPanelProps['account']['isSyncing'];
     handleToggleDaylight: () => void;
 };
 
@@ -179,8 +177,6 @@ export const buildPlayerPanelModel = ({
     handleCopySongInfoSuccess,
     accountController,
     audioQuality,
-    handleSyncData,
-    isSyncing,
     useCoverColorBg,
     isDaylight,
     handleToggleDaylight,
@@ -274,8 +270,6 @@ export const buildPlayerPanelModel = ({
             accountController,
             audioQuality,
             onAudioQualityChange: setAudioQuality,
-            onSyncData: handleSyncData,
-            isSyncing,
             useCoverColorBg,
             onToggleCoverColorBg: handleToggleCoverColorBg,
             isDaylight,

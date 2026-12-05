@@ -26,11 +26,12 @@ import { getSizedCoverUrl } from '@/utils/coverUrl';
 import { DEFAULT_THEME } from '@/services/baseThemes';
 
 // test/unit/visualizer/fullScreenCoverBackgrounds.test.ts
-// Monet and Nomand fill the screen with the cover, so they read the backdrop's 1024 step back to the
-// provider's original; the backgrounds that only take colours keep the sized one.
+// Monet and Nomand fill the screen with the cover. soundbox：在线平台的重写规则没了，
+// 封面的「原始地址」就是传进来的地址本身，所以它们只把背景用的那一级照原样铺满整屏。
 
-const QQ = 'https://y.gtimg.cn/music/photo_new/T002M000album-mid.jpg?max_age=2592000';
-const NETEASE = 'https://p1.music.126.net/abc/109951.jpg';
+// soundbox：只有本地与 Navidrome 的封面会被改尺寸，平台 CDN 的地址原样返回，所以拿能改的那两种来测。
+const LOCAL = 'folia-cover:/song/album.jpg';
+const NAVIDROME = 'http://192.168.0.110:4533/rest/getCoverArt?id=42';
 
 const props = (coverUrl: string | null | undefined): VisualizerBackgroundRenderProps => ({
     config: {},
@@ -44,12 +45,12 @@ const props = (coverUrl: string | null | undefined): VisualizerBackgroundRenderP
 });
 
 describe.each([['monet', monet], ['nomand', nomand]] as const)('%s background cover', (_name, entry) => {
-    it.each([QQ, NETEASE])('draws the original of %s, not the backdrop step', original => {
-        const backdrop = getSizedCoverUrl(original, 1024);
-        expect(backdrop).not.toBe(original);
-        expect(entry.song?.(props(backdrop))).toEqual([original]);
+    it.each([LOCAL, NAVIDROME])('fills the screen with %s as given', coverUrl => {
+        const backdrop = getSizedCoverUrl(coverUrl, 1024);
+        expect(backdrop).not.toBe(coverUrl);
+        expect(entry.song?.(props(backdrop))).toEqual([backdrop]);
         const element = entry.render(props(backdrop)) as ReactElement<{ coverUrl?: string | null }>;
-        expect(element.props.coverUrl).toBe(original);
+        expect(element.props.coverUrl).toBe(backdrop);
     });
 
     it('keeps no cover as no cover, so the uploaded image still stands in', () => {

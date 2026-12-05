@@ -5,7 +5,6 @@ import type { ProviderAccountSummary } from '../../../types/onlineMusic';
 import type { LibraryAccountController } from '../../core/account/account.contract';
 import type { LibraryHomeOnlineSource } from '../../core/home/homeModel.contract';
 import { useLibraryAccountProviders } from '../../core/account/useLibraryAccount';
-import { openLoginWindow } from '../../../components/login/loginWindowStore';
 import type { BravaisHomeAccount } from './bravaisHomeModels';
 
 // src/library/suites/bravais/useBravaisHomeAccount.ts
@@ -30,7 +29,8 @@ export const useBravaisHomeAccount = (account: LibraryAccountController, online:
     const avatarUrl = nickname ? current?.user?.avatarUrl || null : null;
     const guest = online.accountView === 'guest';
     const opensOn = guest ? null : activeProviderId;
-    const onOpen = useCallback((pressed: Element | null) => openLoginWindow(opensOn, pressed), [opensOn]);
+    // soundbox：本地曲库没有平台可登录，窄缝里的账户入口不打开任何登录窗口。
+    const onOpen = useCallback((_pressed: Element | null) => { void opensOn; }, [opensOn]);
     return useMemo<BravaisHomeAccount>(() => ({
         checking: online.accountView === 'resolving',
         providerId: online.providerId,

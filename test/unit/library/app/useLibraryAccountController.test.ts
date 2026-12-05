@@ -35,6 +35,7 @@ import { registerOnlineMusicProvider, unregisterOnlineMusicProvider } from '@/se
 import { useOnlineProviderAccountStore } from '@/stores/useOnlineProviderAccountStore';
 import { useSearchNavigationStore } from '@/stores/useSearchNavigationStore';
 import type { OnlineMusicProvider, OnlineProviderId, ProviderAccountSummary } from '@/types/onlineMusic';
+import type { UnifiedSong } from '@/types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -58,6 +59,20 @@ const modProvider: OnlineMusicProvider = {
         durationMs: 1,
         sourceRef: { kind: 'online', providerId: MOD_PROVIDER_ID, mediaId: '1' },
     }),
+};
+
+// soundbox 自带的平台一个都没有，登出这条路要有人登着才能走，所以在测试里挂一个带账号的源。
+const ACCOUNT_PROVIDER_ID = 'folium.mod-account.source';
+const accountProvider: OnlineMusicProvider = {
+    id: ACCOUNT_PROVIDER_ID,
+    displayName: 'Account Source',
+    shortName: 'Account',
+    capabilities: {
+        search: false, playback: true, lyrics: false, auth: true, userLibrary: true,
+        playlists: false, albums: false, artists: false, recommendations: false,
+        mutations: false, wordByWordLyrics: false,
+    },
+    normalizeSong: (raw: unknown) => raw as UnifiedSong,
 };
 
 let controller: LibraryAccountController | null = null;
@@ -113,6 +128,7 @@ afterEach(() => {
     controller = null;
     view = null;
     unregisterOnlineMusicProvider(MOD_PROVIDER_ID);
+    unregisterOnlineMusicProvider(ACCOUNT_PROVIDER_ID);
     document.body.replaceChildren();
 });
 
@@ -167,7 +183,8 @@ describe('application account controller with Folium mod sources', () => {
 
 describe('application account controller host tables', () => {
     it('keeps one controller across renders and asks through the newest table before signing out through it', async () => {
-        useOnlineProviderAccountStore.getState().updateAccount('netease', {
+        registerOnlineMusicProvider(accountProvider);
+        useOnlineProviderAccountStore.getState().updateAccount(ACCOUNT_PROVIDER_ID, {
             status: 'authenticated',
             user: { id: 'u1', nickname: 'U1' },
             collections: [],
@@ -185,17 +202,17 @@ describe('application account controller host tables', () => {
 
         let result: unknown = null;
         await act(async () => {
-            result = await controller!.logout('netease');
+            result = await controller!.logout(ACCOUNT_PROVIDER_ID);
         });
 
-        expect(result).toEqual({ status: 'logged-out', providerId: 'netease' });
-        expect(freshAsk).toHaveBeenCalledExactlyOnceWith({ providerId: 'netease', removesSongs: true });
-        expect(fresh).toHaveBeenCalledExactlyOnceWith('netease');
+        expect(result).toEqual({ status: 'logged-out', providerId: ACCOUNT_PROVIDER_ID });
+        expect(freshAsk).toHaveBeenCalledExactlyOnceWith({ providerId: ACCOUNT_PROVIDER_ID, removesSongs: true });
+        expect(fresh).toHaveBeenCalledExactlyOnceWith(ACCOUNT_PROVIDER_ID);
         expect(staleAsk).not.toHaveBeenCalled();
         expect(stale).not.toHaveBeenCalled();
         // Signing out takes that platform's songs out of the player, and nothing else.
-        expect(cleanup.dropSongsOf).toHaveBeenCalledExactlyOnceWith('netease');
-        useOnlineProviderAccountStore.getState().clearAccount('netease');
+        expect(cleanup.dropSongsOf).toHaveBeenCalledExactlyOnceWith(ACCOUNT_PROVIDER_ID);
+        useOnlineProviderAccountStore.getState().clearAccount(ACCOUNT_PROVIDER_ID);
     });
 
     it('disposes the controller on unmount: a later switch is declined', async () => {

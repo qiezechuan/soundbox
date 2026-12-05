@@ -640,8 +640,8 @@ describe('command palette registry', () => {
     it('returns all search commands when context is not provided', () => {
         const matches = getCommandPaletteMatches('search');
         const searchMatches = matches.filter(m => m.command.group === 'search');
-        // search-current, search-local, search-navidrome, search-netease
-        expect(searchMatches.length).toBe(4);
+        // search-current, search-local, search-navidrome（soundbox：在线平台搜索命令已移除）
+        expect(searchMatches.length).toBe(3);
     });
 
     it('matches and executes color/theme-park command', () => {

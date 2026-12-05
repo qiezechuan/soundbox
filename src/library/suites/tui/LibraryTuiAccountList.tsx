@@ -8,7 +8,6 @@ import { canSwitchToProviderDirectly } from '../../core/account/onlineProviderAc
 import { translateHomeMessage } from '../../core/home/homeSources';
 import { providerDisplayName } from '../../../i18n/providerName';
 import { colorWithAlpha } from '../../../components/visualizer/colorMix';
-import { openLoginWindow } from '../../../components/login/loginWindowStore';
 import { useLibraryTuiAccountListKeys } from './useLibraryTuiHomeKeyboard';
 
 // src/library/suites/tui/LibraryTuiAccountList.tsx
@@ -56,9 +55,8 @@ const LibraryTuiAccountList: React.FC<LibraryTuiAccountListProps> = ({ account, 
     const select = (provider: ProviderAccountSummary | undefined) => {
         if (!provider || !provider.availability.configured) return;
         setFocusedId(provider.providerId);
-        void account.selectProvider(provider.providerId).then(result => {
-            if (result.action === 'login') openLoginWindow(result.providerId);
-        });
+        // soundbox：本地曲库没有平台可登录，切过去就只有切换这一件事。
+        void account.selectProvider(provider.providerId);
     };
     const canLogout = (provider: ProviderAccountSummary | undefined) => (
         provider?.providerId === activeProviderId && canLogoutProvider(provider) && !logoutPending

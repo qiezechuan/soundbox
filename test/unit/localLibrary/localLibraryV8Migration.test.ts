@@ -50,7 +50,9 @@ describe('localLibraryV8Migration', () => {
         expect(migrated.songs[0]).not.toHaveProperty('album');
     });
 
-    it('keeps generic QQ ids isolated from legacy NetEase compatibility ids', () => {
+    // soundbox：v6 记录里那些平台匹配结果（matchedTitle、matchedMetadataSongId…）已经没有平台可认，
+    // 迁移时全部丢掉，歌名回到导入的元数据，不再有 onlineMetadata。
+    it('drops the provider matches a legacy record still carries', () => {
         const migrated = migrateLegacyLocalSongRecords([legacySong({
             useOnlineMetadata: true,
             matchedMetadataSource: 'qq',
@@ -64,19 +66,12 @@ describe('localLibraryV8Migration', () => {
             matchedCoverUrl: 'https://example.com/cover.jpg',
         })], 100);
 
-        expect(migrated.songs[0]).toMatchObject({
-            title: 'Online Title',
-            titleOrigin: 'manual-match',
-            onlineMetadata: {
-                source: 'qq',
-                songId: 'qq-song-mid',
-                albumId: 'qq-album-mid',
-                matchMode: 'legacy',
-                matchedAt: 100,
-            },
-        });
-        expect(migrated.songs[0]).not.toHaveProperty('matchedSongId');
-        expect(migrated.songs[0]).not.toHaveProperty('matchedAlbumId');
+        // 记录被标过「用过在线元数据」，来源仍是 manual-match；但匹配内容本身随平台一起没了。
+        expect(migrated.songs[0]).toMatchObject({ title: 'old title', titleOrigin: 'manual-match' });
+        expect(migrated.songs[0].onlineMetadata).toBeUndefined();
+        for (const field of ['matchedSongId', 'matchedAlbumId', 'matchedTitle', 'matchedMetadataSource', 'matchedMetadataSongId', 'matchedMetadataAlbumId', 'matchedAlbumName', 'matchedCoverUrl', 'matchedArtistEntities']) {
+            expect(migrated.songs[0]).not.toHaveProperty(field);
+        }
     });
 
     it('drops invalid embedded cover values while preserving valid Blobs', () => {

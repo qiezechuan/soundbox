@@ -28,6 +28,8 @@ import { createFoliumAccountService } from '@/mods/folium/account';
 import { addFoliumEventHandler, removeFoliumEventHandlers } from '@/mods/folium/events';
 import { createFoliumClientApi } from '@/mods/folium/api';
 import { sha256Hex } from '@/utils/sha256';
+import type { OnlineMusicProvider } from '@/types/onlineMusic';
+import { registerOnlineMusicProvider, unregisterOnlineMusicProvider } from '@/services/onlineMusic/providerRegistry';
 import { clientApiOptions } from './clientApiOptions';
 
 // test/unit/mod-system/foliumAccount.test.ts
@@ -37,7 +39,17 @@ import { clientApiOptions } from './clientApiOptions';
 
 installFoliumHostAccount();
 
-const PROVIDER = 'netease';
+// soundbox 不注册内置平台，账号来源自己挂一个带 auth 的 provider 来验（不再是 netease）。
+const PROVIDER = 'account-test';
+const accountProvider: OnlineMusicProvider = {
+    id: PROVIDER,
+    displayName: 'Account Test',
+    capabilities: {
+        search: false, playback: false, lyrics: false, auth: true, userLibrary: false, playlists: false,
+        albums: false, artists: false, recommendations: false, mutations: false, wordByWordLyrics: false,
+    },
+    normalizeSong: (raw: unknown) => ({ id: String((raw as { id?: string }).id || '') }),
+} as unknown as OnlineMusicProvider;
 const user = (id: number, nickname = 'listener'): ProviderUser => ({
     id,
     nickname,
@@ -61,6 +73,7 @@ const mod = (): ModRuntimeInfo => ({
 });
 
 beforeEach(async () => {
+    registerOnlineMusicProvider(accountProvider);
     store().setActiveProviderId(PROVIDER);
     store().clearAccount(PROVIDER);
     await flush();
@@ -68,6 +81,7 @@ beforeEach(async () => {
 
 afterEach(() => {
     removeFoliumEventHandlers('mod-a');
+    unregisterOnlineMusicProvider(PROVIDER);
 });
 
 describe('sha256Hex', () => {

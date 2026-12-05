@@ -31,7 +31,7 @@ describe('D509 every song resource cache key has a table and a cleanup category'
     const kinds = resourceKinds();
 
     it('reads the resource kinds, so the pattern still matches something', () => {
-        expect(kinds).toEqual(expect.arrayContaining(['audio', 'lyric', 'cover', 'replayGain', 'cover_v2']));
+        expect(kinds).toEqual(expect.arrayContaining(['audio', 'lyric', 'cover', 'replayGain']));
     });
 
     it('keeps each kind out of the api_cache fall-through table', () => {

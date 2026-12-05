@@ -1,5 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dispatchSearchTrackAction } from '@/components/app/search/searchTrackActions';
+import {
+    registerOnlineMusicProvider,
+    unregisterOnlineMusicProvider,
+} from '@/services/onlineMusic/providerRegistry';
+import type { OnlineMusicProvider } from '@/types/onlineMusic';
 import type { LocalSong, UnifiedSong } from '@/types';
 
 // Verifies search playback and queue actions dispatch to the matching source.
@@ -65,18 +70,36 @@ describe('dispatchSearchTrackAction', () => {
         expect(onNavidrome).toHaveBeenCalledWith(navidromeData);
     });
 
-    it('blocks unavailable songs for both play and queue callers', () => {
-        const actions = {
-            localSongs: [],
-            onLocal: vi.fn(),
-            onNavidrome: vi.fn(),
-            onOnline: vi.fn(),
+    // soundbox 没有一个在线平台，所以「这首歌下架了」只能由某个平台自己说；
+    // 这里挂一个临时平台，钉住这条路还在：平台说下架，播放与入队都不发生。
+    it('blocks the songs a platform reports as taken down', () => {
+        const provider: OnlineMusicProvider = {
+            id: 'availability-wire-test',
+            displayName: 'Availability Wire Test',
+            capabilities: {
+                search: false, playback: true, lyrics: false, auth: false, userLibrary: false,
+                playlists: false, albums: false, artists: false, recommendations: false,
+                mutations: false, wordByWordLyrics: false,
+            } as OnlineMusicProvider['capabilities'],
+            normalizeSong: (raw: unknown) => raw as UnifiedSong,
+            playback: {
+                async getSongDetail() { return track(); },
+                async getAudioSource() { return null; },
+                getAvailability: () => ({ state: 'unavailable', label: 'Blocked by provider' }),
+            },
         };
+        registerOnlineMusicProvider(provider);
+        const actions = { localSongs: [], onLocal: vi.fn(), onNavidrome: vi.fn(), onOnline: vi.fn() };
+
         const didDispatch = dispatchSearchTrackAction(track({
-            privilege: { st: -200 },
+            sourceRef: { kind: 'online', providerId: 'availability-wire-test', mediaId: '1' },
         }), actions);
 
         expect(didDispatch).toBe(false);
         expect(actions.onOnline).not.toHaveBeenCalled();
     });
+});
+
+afterEach(() => {
+    unregisterOnlineMusicProvider('availability-wire-test');
 });

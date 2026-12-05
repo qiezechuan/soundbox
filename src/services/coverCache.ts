@@ -20,12 +20,10 @@ const isStoredCoverDescriptor = (value: unknown): value is StoredCoverDescriptor
         && typeof candidate.updatedAt === 'number';
 };
 
-// soundbox: no provider host needs the image proxy any more - the NAS serves the covers itself.
-const buildCoverRequestUrl = (coverUrl: string): string => coverUrl;
-
+// soundbox: 封面只来自本地资源与 Navidrome，没有平台 CDN 需要走同源图片代理了（那条代理随在线层删掉）。
 // Also used where a remote cover's bytes are wanted once (a local collection cover taken from a song).
 export const fetchCoverBlob = async (coverUrl: string): Promise<Blob> => {
-    const response = await fetch(buildCoverRequestUrl(coverUrl), { mode: 'cors' });
+    const response = await fetch(coverUrl, { mode: 'cors' });
     if (response.ok === false) throw new Error(`Cover request failed: ${response.status}`);
     return await response.blob();
 };

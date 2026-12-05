@@ -62,8 +62,9 @@ describe('omni routing', () => {
     it('falls back from a persisted provider missing in the current build', () => {
         useOnlineProviderAccountStore.getState().setActiveProviderId(missingProviderId);
 
-        expect(omni.getActiveProviderSummary()?.providerId).toBe('netease');
-        expect(omni.getActiveCapabilities()).toEqual(omni.getProviderCapabilities('netease'));
+        // soundbox 没有可回退的内置平台：认不出的 provider 就是没有当前平台。
+        expect(omni.getActiveProviderSummary()).toBeUndefined();
+        expect(omni.getActiveCapabilities()).toEqual({ search: false, playback: false, lyrics: false, auth: false, userLibrary: false, playlists: false, albums: false, artists: false, recommendations: false, mutations: false, wordByWordLyrics: false });
         expect(useOnlineProviderAccountStore.getState().activeProviderId).toBe(missingProviderId);
     });
 
@@ -72,7 +73,7 @@ describe('omni routing', () => {
         const summaries = omni.getProviderSummaries();
 
         expect(summaries.find(summary => summary.providerId === providerId)?.requiresAccount).toBe(false);
-        expect(summaries.find(summary => summary.providerId === 'netease')?.requiresAccount).toBe(true);
+        expect(summaries.find(summary => summary.providerId === 'netease')).toBeUndefined();
     });
 
     it('asks the provider for the catalogue of an extra radio, and gives null where it has none', async () => {
@@ -613,14 +614,14 @@ describe('the level an audio URL was handed out at', () => {
         expect(omni.levelOfAudioSource('https://navidrome.test/rest/stream?id=1')).toBeUndefined();
     });
 
-    // NetEase hands out http and playback upgrades it to https. A deck that has played out reports
-    // its element's `currentSrc`, which is the URL as the parser writes it.
+    // A deck that has played out reports its element's `currentSrc`, which is the URL as the parser
+    // writes it: same address, spelled differently. soundbox 不再改写协议，所以只在同一地址的拼法之间对。
     it('is found by the spelling playback and the audio element hold', async () => {
-        registerOnlineMusicProvider(twoLevelProvider(mediaId => `http://m1.music.126.net/${mediaId} live.mp3`));
+        registerOnlineMusicProvider(twoLevelProvider(mediaId => `http://nas.test/${mediaId} live.mp3`));
 
         await omni.getAudioSource(song(providerId, 'b'), 'high');
 
-        expect(omni.levelOfAudioSource('https://m1.music.126.net/b%20live.mp3')).toBe('high');
+        expect(omni.levelOfAudioSource('http://nas.test/b%20live.mp3')).toBe('high');
     });
 
     it('forgets the oldest URL once it holds 200', async () => {
