@@ -21,6 +21,8 @@ function typeLabelFor(type) {
     return null;
 }
 
+// 平台类请求只走 LLM 的 `type=provider_request`：确定性兜底（platformNames）与
+// 「支持正在开发中」（inProgress）都已随在线音源一起退役，回复统一是「不再接受接入」。
 function providerRequestFor({ facts, llm, isBugLike, config, issue }) {
     if (isBugLike) return null;
     const llmType = llm?.type;

@@ -25,17 +25,15 @@ function decide(issuePatch: Record<string, unknown>, options: Record<string, unk
 }
 
 describe('decideIssue', () => {
-    it('merges old QQ QR diagnostics into the aggregate issue', () => {
-        const plan = decide({ title: '[QR login] qq login failed', body: qrReport('0.7.10') }, { llm: { status: 'skipped' } });
-        expect(plan.close).toEqual({ reason: 'qr-aggregate', stateReason: 'duplicate' });
-        expect(plan.labelsAdd).toEqual(expect.arrayContaining(['duplicate', 'bot: auto-closed', 'module: omni', 'bug']));
-        expect(plan.comments[0]).toContain('#484');
-    });
-
-    it('keeps newer QR diagnostics open and points at the aggregate', () => {
-        const plan = decide({ title: '[QR login] qq login failed', body: qrReport('0.7.16') }, { llm: { status: 'skipped' } });
-        expect(plan.close).toBeNull();
-        expect(plan.upsert?.body).toContain('#484');
+    it('leaves QR diagnostics open now that the aggregate issue is retired', () => {
+        // aggregates 已退役：QQ 扫码失败的诊断报告不再合并到 #484，也不会被自动关闭。
+        for (const version of ['0.7.10', '0.7.16']) {
+            const plan = decide({ title: '[QR login] qq login failed', body: qrReport(version) }, { llm: { status: 'skipped' } });
+            expect(plan.close).toBeNull();
+            expect(plan.labelsAdd).toContain('module: omni');
+            expect((plan.comments ?? []).join('\n')).not.toContain('#484');
+            expect(plan.upsert?.body ?? '').not.toContain('#484');
+        }
     });
 
     it('never closes netease QR reports without an aggregate', () => {
@@ -80,15 +78,10 @@ describe('decideIssue', () => {
         expect(plan.upsert?.body).toContain('Apple Music 也不在支持范围内');
     });
 
-    it('falls back to keyword detection for provider requests without the LLM', () => {
+    it('no longer keyword-matches provider requests when the LLM is unavailable', () => {
+        // platformNames 退役后没有确定性兜底：LLM 不可用时，提平台名的 issue 不会被贴 provider-request。
         const plan = decide({ title: '[FEATURE] 能不能 加个 喜马拉雅 啊', body: '', labels: ['enhancement'] }, { llm: null });
-        expect(plan.labelsAdd).toContain('provider-request');
-        expect(plan.upsert?.body).not.toContain('Apple Music');
-    });
-
-    it('links in-progress platform work', () => {
-        const plan = decide({ title: '[FEATURE] 支持 Spotify', body: '希望接入 Spotify 账号', labels: ['enhancement'] }, { llm: null });
-        expect(plan.upsert?.body).toContain('#507');
+        expect(plan?.labelsAdd ?? []).not.toContain('provider-request');
     });
 
     it('closes an empty bug only when the LLM agrees', () => {
@@ -112,7 +105,10 @@ describe('decideIssue', () => {
     });
 
     it('does not close anything in dry-run mode', () => {
-        const plan = decide({ title: '[QR login] qq login failed', body: qrReport('0.7.10') }, { llm: { status: 'skipped' }, mode: 'dry-run' });
+        const plan = decide({ title: '[BUG] ', body: '', labels: ['bug'] }, {
+            mode: 'dry-run',
+            llm: { status: 'ok', value: llmValue({ closeSuggestion: 'invalid', closeConfidence: 0.97 }) },
+        });
         expect(plan.close).toBeNull();
         expect(plan.blocked[0].blockedBy).toContain('当前模式为 dry-run');
     });
@@ -255,10 +251,9 @@ describe('decideStale', () => {
         expect(run({ labels: ['bug', 'stale'] }, [stale, { author: 'x', body: 'still broken', createdAt: daysAgo(2) }]).labelsRemove).toContain('stale');
     });
 
-    it('exempts priority, provider requests, aggregates and assigned issues', () => {
+    it('exempts priority, provider requests and assigned issues', () => {
         expect(run({ labels: ['bug', 'priority: high'] }).labelsAdd).toEqual([]);
         expect(run({ labels: ['enhancement', 'provider-request'] }).labelsAdd).toEqual([]);
-        expect(run({ number: 484, labels: ['bug'] }).labelsAdd).toEqual([]);
         expect(run({ labels: ['bug'], assignees: 1 }).labelsAdd).toEqual([]);
     });
 

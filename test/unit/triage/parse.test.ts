@@ -37,8 +37,10 @@ describe('extractFacts', () => {
         expect(extractVersion('dns → 0.0.0.0')).toBeNull();
     });
 
-    it('detects provider requests but never on bug reports', () => {
-        expect(facts('[FEATURE] 能不能 加个 喜马拉雅 啊', '', ['enhancement']).providerRequest).toMatchObject({ isRequest: true, platforms: ['喜马拉雅'] });
+    it('no longer turns platform names into provider requests', () => {
+        // 本分支已移除在线音源，config 里的 platformNames 一并退役（空数组）：
+        // 提到平台名不再算确定性证据，平台类请求只由 LLM 的 type=provider_request 判定。
+        expect(facts('[FEATURE] 能不能 加个 喜马拉雅 啊', '', ['enhancement']).providerRequest).toMatchObject({ isRequest: false, platforms: [] });
         expect(facts('[BUG] 酷我导入失败', '支持酷我之后报错', ['bug']).providerRequest.isRequest).toBe(false);
         expect(facts('[FEATURE] 希望支持 Apple Music', '').mentionsAppleMusic).toBe(true);
     });
