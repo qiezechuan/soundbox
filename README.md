@@ -84,3 +84,9 @@ bash manifest/build-fpk.sh    # 产出 soundbox.fpk
 [AGPL-3.0](./LICENSE)。派生自 folia-web，保留原作者版权声明，修改内容见 [NOTICE.md](./NOTICE.md)。
 
 依据 AGPL-3.0 第 13 条，任何通过网络使用本应用的用户都有权获取其完整源代码：<https://github.com/qiezechuan/soundbox>
+
+## 赞赏支持
+
+如果这个项目对你有帮助，欢迎请作者喝杯咖啡 ☕
+
+<img src="./img/sponsor-qr.jpg" alt="赞赏码" width="240">
