@@ -41,11 +41,11 @@ const MISSING_ITEMS = {
     deployment: '部署类型：electron 桌面版 / vercel / 其他在线部署',
     errorLog: '报错信息：按 `Ctrl+Shift+I` 打开 devtools，切到 console，重现问题后复制红色报错（或截图）',
     description: '问题描述与重现步骤',
-    qrDiagnostics: '扫码诊断信息：Folia 已把诊断复制到剪贴板，直接粘贴到这里即可',
+    qrDiagnostics: '诊断报告：按 Folia 的提示复制诊断信息，直接粘贴到这里即可',
 };
 
-export const PROVIDER_REQUEST_TEXT = '添加新的平台需要对应平台的 API 后端。我们会尽可能支持用户需求较高的平台，但这类功能需要较长时间评估，因此无法保证实现。';
-export const APPLE_MUSIC_TEXT = 'Apple Music 平台短期内不会支持，因为该平台对第三方接入有非常严格的限制。';
+export const PROVIDER_REQUEST_TEXT = '本分支已经移除了在线音源平台，只保留本地曲库与 Navidrome，不再提供在线音源平台的接入。相关请求不会被纳入计划。';
+export const APPLE_MUSIC_TEXT = 'Apple Music 也不在支持范围内：本分支不接入在线音源，且该平台对第三方接入限制严格。';
 
 // 扫码登录诊断段落。已知原因的处理步骤出自维护者写的 login-playbook.json；
 // AI 只贡献 analysis 与 suggestions 两段文字（已在 schema.mjs 无害化），并明确标注来源。
@@ -54,7 +54,7 @@ export function renderDiagnosisSection(diagnosis, playbook) {
     const causes = diagnosis.causes.map(id => byId.get(id)).filter(Boolean);
     const suggestions = diagnosis.suggestions ?? [];
     if (!causes.length && !diagnosis.analysis && !suggestions.length) return null;
-    const lines = ['### 登录问题初步诊断'];
+    const lines = ['### 问题初步诊断'];
     lines.push(diagnosis.analysis
         ? `> 以下分析由 AI 根据诊断报告自动生成，可能不准确，维护者会复核。\n\n${diagnosis.analysis}`
         : '根据诊断报告自动匹配到以下已知问题，维护者会复核。');
@@ -114,14 +114,14 @@ export function renderDiagnosisComment({ at, reportHash, section }) {
 const CLOSE_TEXT = {
     'qr-aggregate': ({ target }) => `这份扫码登录诊断与 #${target} 属于同一类问题，已合并到 #${target} 统一跟踪。如果你认为是不同的问题，请直接回复说明。`,
     'web-deployment': ({ causes }) => [
-        '这份诊断来自自行部署的网页版：登录失败是因为这个网站没有配置音乐平台的 API 服务，或者连不上它。这是部署配置问题，不是 Folia 本身的 bug，已关闭。',
+        '这份诊断来自自行部署的网页版：登录失败是因为这个网站没有可用的后端服务，或者连不上它。Folia 仓库不随代码提供网页版后端，这是部署问题，不是 Folia 本身的 bug，已关闭。',
         '如果你只是在使用别人部署的网站，请把诊断报告交给这个网站的部署者；如果你就是部署者，可以按下面的步骤处理：',
         ...causes.map(cause => `**${cause.title}**\n${cause.steps.map((step, n) => `${n + 1}. ${step}`).join('\n')}`),
-        '在官方版本（[GitHub Releases](https://github.com/chthollyphile/folia-major/releases) 的桌面版，或官方 Docker 镜像）上也能复现的话，请用官方版本重新生成诊断后回复，维护者会复核。',
+        '在官方版本（[GitHub Releases](https://github.com/chthollyphile/folia-major/releases) 的桌面版）上也能复现的话，请用官方版本重新生成诊断后回复，维护者会复核。',
     ].join('\n\n'),
     'unofficial-build': () => [
         '诊断报告显示这不是 Folia 仓库 CI 构建的官方版本，也不是文档里的自部署方式（`build: unofficial`），可能是他人打包、fork 或修改过的版本，本仓库无法排查其中的问题，已关闭。',
-        '请向提供这个版本的人反馈。如果在官方版本（[GitHub Releases](https://github.com/chthollyphile/folia-major/releases) 的桌面版，或官方 Docker 镜像）上也能复现，请用官方版本重新生成诊断后回复，维护者会复核。',
+        '请向提供这个版本的人反馈。如果在官方版本（[GitHub Releases](https://github.com/chthollyphile/folia-major/releases) 的桌面版）上也能复现，请用官方版本重新生成诊断后回复，维护者会复核。',
     ].join('\n\n'),
     duplicate: ({ target }) => `该 issue 与 #${target} 重复，已关闭，请在 #${target} 继续讨论。`,
     invalid: () => '该 issue 没有有效内容，已关闭。请按模板重新填写后回复，或重新提交。',
@@ -142,7 +142,7 @@ export function renderStaleComment({ at, inactiveDays, closeAfterDays, willClose
 export function renderPrComment({ state, titleHint, pausedHits, scope }) {
     const parts = [renderMarker(state)];
     if (titleHint) {
-        parts.push('### 标题格式\nPR 标题建议使用 `类型(范围): 描述` 的格式，例如 `fix(qq): 修复扫码登录失败`。类型可选 feat / fix / docs / refactor / perf / test / chore。');
+        parts.push('### 标题格式\nPR 标题建议使用 `类型(范围): 描述` 的格式，例如 `fix(lyrics): 修复逐字歌词时间轴偏移`。类型可选 feat / fix / docs / refactor / perf / test / chore。');
     }
     for (const hit of pausedHits ?? []) {
         const files = hit.files.slice(0, 10).map(file => `- \`${file}\``).join('\n');

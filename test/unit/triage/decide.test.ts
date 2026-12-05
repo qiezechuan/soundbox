@@ -76,8 +76,8 @@ describe('decideIssue', () => {
         });
         expect(plan.close).toBeNull();
         expect(plan.labelsAdd).toEqual(expect.arrayContaining(['provider-request', 'module: omni']));
-        expect(plan.upsert?.body).toContain('添加新的平台需要对应平台的 API 后端');
-        expect(plan.upsert?.body).toContain('Apple Music 平台短期内不会支持');
+        expect(plan.upsert?.body).toContain('本分支已经移除了在线音源平台');
+        expect(plan.upsert?.body).toContain('Apple Music 也不在支持范围内');
     });
 
     it('falls back to keyword detection for provider requests without the LLM', () => {

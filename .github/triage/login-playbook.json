@@ -9,40 +9,39 @@
       "id": "qq-device-limit",
       "providers": ["qq"],
       "title": "QQ 音乐账号的登录设备数已达上限",
-      "symptoms": "扫码并在手机上确认后，凭据交换（phase=credential-exchange）阶段上游返回 upstreamCode=20279，随后 get-login-user 返回 code=1000，界面报 credential-validation / upstream-rejected。响应可能另带 upstreamErrorKey=auth.device-limit，手机 QQ 扫码和 QQ 音乐 App 扫码的 20279 都在 primaryFailure 里。",
+      "symptoms": "扫码并在手机上确认后，凭据交换（phase=credential-exchange）阶段上游返回 upstreamCode=20279，随后 get-login-user 返回 code=1000，界面报 credential-validation / upstream-rejected；响应可能另带 upstreamErrorKey=auth.device-limit。这类报告只会来自仍在使用历史版本内置 QQ 音乐登录的用户，当前版本不再提供该平台的登录入口。",
       "match": ["upstreamCode[\"=:]+20279\\b", "auth\\.device-limit\\b"],
       "steps": [
-        "打开 QQ 音乐官方客户端，进入「设置 → 设备管理」（在设置页最下面），移除不再使用的登录设备。",
+        "如果你用的还是带 QQ 音乐登录的历史版本：打开 QQ 音乐官方客户端，进入「设置 → 设备管理」（在设置页最下面），移除不再使用的登录设备，再回来重新扫码。",
         "QQ 音乐对同时登录的设备数有限制：免费用户 1 台，绿钻 3 台，超级会员 5 台。",
-        "移除后回到 Folia，重新扫码登录。"
+        "当前版本已不再提供该平台的登录入口，建议升级到最新版本并使用本地库或 Navidrome。"
       ]
     },
     {
       "id": "web-api-not-configured",
       "providers": [],
-      "title": "网页版没有可用的音乐平台后端",
+      "title": "网页版没有可用的后端服务",
       "symptoms": "网页版（runtime: web）缺少后端配置，start:error 报 Failed to access environment variables for API base / Please configure VITE_*_API_BASE，或 runtime 显示 remote API not configured；这类报告多来自旧版本的自行部署站点。这是部署配置问题，不是账号或网络问题。",
       "match": ["Please configure VITE_\\w+_API_BASE", "remote API not configured"],
       "steps": [
         "这是自行部署的网页版缺少后端服务。Folia 仓库本身只维护前端与桌面版内置后端，不随仓库提供网页版后端的部署方案与文档。",
-        "如果你在使用别人部署的网站，请把诊断报告交给该网站的部署者；部署者需要自己提供与页面同源、可跨域访问的音乐平台后端。",
+        "如果你在使用别人部署的网站，请把诊断报告交给该网站的部署者；部署者需要自己提供与页面同源、可跨域访问的后端服务。",
         "如果只是想直接使用，推荐下载 Electron 桌面版：桌面版内置后端，不需要额外部署。"
       ]
     },
     {
       "id": "web-api-unreachable",
       "providers": [],
-      "title": "网页版连不上部署的 API 服务",
-      "symptoms": "网页版（user agent 不含 Electron，或 runtime: web），扫码一开始就 start:error，报 TypeError Failed to fetch / NetworkError / Load failed；或自检 verdict 为 remote-unreachable。",
+      "title": "网页版连不上后端服务",
+      "symptoms": "网页版（user agent 不含 Electron，或 runtime: web）一开始就 start:error，报 TypeError Failed to fetch / NetworkError / Load failed；或自检 verdict 为 remote-unreachable。这类报告多来自旧版本的自行部署站点，Folia 仓库本身不随代码提供网页版后端。",
       "match": [
         "verdict: remote-unreachable",
         ["start:error[^\\n]*(?:Failed to fetch|NetworkError|Load failed)", "^user agent: (?![^\\n]*Electron/)"]
       ],
       "steps": [
-        "确认 API 服务本身在运行：在浏览器里直接打开你配置的 API 地址，应当能返回内容，而不是报错或超时。",
-        "Folia 页面是 https 时，API 地址也必须是 https，否则浏览器会拦截混合内容请求。",
-        "API 服务需要允许 Folia 所在域名的跨域请求（CORS）。",
-        "用最新版的 Folia 重新构建部署后再试。"
+        "这是网页版部署的问题：这个站点没有可用的后端服务，或者连不上它。Folia 仓库只维护前端与桌面版内置后端，不提供网页版后端的部署方案与文档。",
+        "如果你在使用别人部署的网站，请把诊断报告交给该网站的部署者；部署者需要自己提供与页面同源、允许跨域访问的后端服务。",
+        "如果只是想直接使用，推荐下载桌面版：桌面版内置后端，不需要额外部署。"
       ]
     },
     {
@@ -52,8 +51,8 @@
       "symptoms": "登录请求出现 ECONNRESET / socket hang up（常见为 rejected status=502 msg=\"read ECONNRESET\"），随后报 code 404 等；或自检 verdict 为 tls-reset / upstream-unreachable / https-failed。",
       "match": ["verdict: (?:tls-reset|upstream-unreachable|https-failed)", "rejected status=502[^\\n]*ECONNRESET"],
       "steps": [
-        "换一个网络（例如手机热点），然后完全退出并重启 Folia，再重新扫码。",
-        "关闭代理、加速器或 VPN；使用 TUN 模式代理时，让平台域名（如 `music.163.com`、`y.qq.com`、`kugou.com`）直连。",
+        "换一个网络（例如手机热点），然后完全退出并重启 Folia 后再试。",
+        "关闭代理、加速器或 VPN；使用 TUN 模式代理时，让 Folia 发出的请求直连，不要经过 fake-ip 规则。",
         "检查防火墙或安全软件是否拦截了 Folia 的网络连接。"
       ]
     },
@@ -117,7 +116,7 @@
       "id": "credential-store",
       "providers": ["qq"],
       "title": "系统钥匙串不可用，登录态无法加密保存",
-      "symptoms": "自检 verdict 为 credential-store，或 credential store 行显示 encryption=no / backend=basic_text，多见于 Linux。",
+      "symptoms": "自检 verdict 为 credential-store，或 credential store 行显示 encryption=no / backend=basic_text，多见于 Linux；这类报告来自仍在使用历史版本内置 QQ 音乐登录的用户。",
       "match": ["verdict: credential-store"],
       "steps": [
         "Linux 上请安装并解锁 GNOME Keyring 或 KWallet。",
@@ -142,8 +141,8 @@
       "symptoms": "报告缺少 self-check 段，且 provider details 为 (none)，通常是旧版本 Folia 生成的报告，无法判断具体原因。",
       "match": [],
       "steps": [
-        "升级到最新版本的 Folia，重新扫码。",
-        "如果仍然失败，在登录框的「还是不行？」里复制新的诊断报告，回复到本 issue。"
+        "升级到最新版本的 Folia 后重新生成一次诊断报告。",
+        "如果仍然失败，把新的诊断报告贴到本 issue，维护者会复核。"
       ]
     }
   ]

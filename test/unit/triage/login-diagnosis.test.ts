@@ -143,7 +143,7 @@ describe('login diagnosis in issue triage', () => {
         });
         const { plan } = await result;
         expect(completeJson).toHaveBeenCalledTimes(1);
-        expect(plan.upsert?.body).toContain('### 登录问题初步诊断');
+        expect(plan.upsert?.body).toContain('### 问题初步诊断');
         expect(plan.upsert?.body).toContain('由 AI 根据诊断报告自动生成');
         expect(plan.upsert?.body).toContain('凭据交换阶段返回 20279。');
         expect(plan.upsert?.body).toContain('设置 → 设备管理');
@@ -164,12 +164,12 @@ describe('login diagnosis in issue triage', () => {
         const { plan } = await run({ title: '[QR login] netease login failed', body: webMissingApiReport }).result;
         expect(plan.close).toEqual({ reason: 'web-deployment', stateReason: 'not_planned' });
         expect(plan.labelsAdd).toEqual(expect.arrayContaining(['deployment config', 'bot: auto-closed']));
-        expect(plan.comments[0]).toContain('部署配置问题');
-        expect(plan.comments[0]).toContain('网页版没有可用的音乐平台后端');
+        expect(plan.comments[0]).toContain('部署问题');
+        expect(plan.comments[0]).toContain('网页版没有可用的后端服务');
 
         const unreachable = await run({ title: '[QR login] kugou login failed', body: webFetchFailedReport('Mozilla/5.0 (Linux; Android 16; wv) Chrome/148 Mobile Safari/537.36') }).result;
         expect(unreachable.plan.close?.reason).toBe('web-deployment');
-        expect(unreachable.plan.comments[0]).toContain('网页版连不上部署的 API 服务');
+        expect(unreachable.plan.comments[0]).toContain('网页版连不上后端服务');
     });
 
     it('closes reports from unofficial builds and labels them', async () => {
