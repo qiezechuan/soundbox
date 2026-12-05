@@ -75,9 +75,29 @@ node server/nas-server.mjs   # 启动后端，默认 127.0.0.1:8099
 ## 打包为飞牛应用
 
 ```bash
-npm run build
-bash manifest/build-fpk.sh    # 产出 soundbox.fpk
+npm run build                    # 生成 dist/（需要 Node 24）
+bash manifest/build-fpk.sh       # 产出 soundbox.fpk
+bash manifest/test-fpk.sh        # 本地模拟安装：解包 → 启停 → 接口断言
 ```
+
+`build-fpk.sh` 把 `dist/`、`server/nas-server.mjs` 和 `music-metadata` 的依赖闭包
+（14 个纯 JS 包，约 1 MB）塞进 `app.tgz`，再连同 `manifest` / `cmd` / `config` / `wizard` / `ui`
+打成 `soundbox.fpk`（约 13 MB）。常用参数：
+
+| 参数 | 说明 |
+| --- | --- |
+| `--arch x86\|arm\|all` | 写入 manifest 的架构，默认 `all`；依赖全是纯 JS，一份包两个架构通用 |
+| `--version 0.7.30` | 覆盖 manifest 版本号，默认取 `package.json` |
+| `--skip-build` | `dist/` 已是最新时跳过 `npm run build` |
+| `--out <path>` | 指定产物路径 |
+| `--keep-stage` | 保留 `.fpk-build/` 现场便于排查 |
+
+安装：飞牛应用中心 → 手动安装 → 选 `soundbox.fpk`。安装时应用中心会按 manifest 的
+`install_dep_apps=nodejs_v24` 自动装好 Node 运行时；向导第一步填音乐库目录（默认
+`/vol1/1000/Music`），装好后可在应用设置里改，改完自动重启并重扫。
+
+服务挂在根路径 `http://<NAS>:8099/`，曲库缓存在应用 `var/` 目录（重启不重扫），
+配置在 `etc/soundbox.conf`。
 
 ## 许可证
 

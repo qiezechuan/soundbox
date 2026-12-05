@@ -21,6 +21,8 @@
     "build": "npm run build:vercel-api && vite build && npm run check:offline:dist",
     "build:vercel-api": "tsc -p api-ts/tsconfig.json",
     "build:web": "vite build",
+    "pack:fpk": "bash manifest/build-fpk.sh",
+    "test:fpk": "bash manifest/test-fpk.sh",
     "preview": "vite preview",
     "serve:web": "node server/static-server.mjs",
     "typecheck": "tsc --noEmit",

@@ -1,0 +1,7 @@
+#!/bin/bash
+# 升级后：确保数据目录还在（缓存目录升级不该丢），配置不动
+APPNAME="soundbox"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
+mkdir -p "$PKG_VAR" "$PKG_VAR/cache"
+printf '[soundbox-upgrade] 数据目录就绪 %s\n' "$PKG_VAR"
+exit 0

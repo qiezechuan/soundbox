@@ -1,0 +1,32 @@
+#!/bin/bash
+# 安装后：准备数据目录、写入音乐目录配置
+# 向导字段 music_root 由应用中心以环境变量注入（同时兼容大小写两种写法）
+
+APPNAME="soundbox"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
+PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
+CONF_FILE="${PKG_ETC}/${APPNAME}.conf"
+DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
+
+log() { printf '[soundbox-install] %s\n' "$*"; }
+
+MUSIC_ROOT_VALUE="${music_root:-${MUSIC_ROOT:-$DEFAULT_MUSIC_ROOT}}"
+[ -n "$MUSIC_ROOT_VALUE" ] || MUSIC_ROOT_VALUE="$DEFAULT_MUSIC_ROOT"
+
+mkdir -p "$PKG_VAR" "$PKG_VAR/cache" "$PKG_ETC"
+
+if [ -f "$CONF_FILE" ]; then
+    # 升级/重装：保留已有配置，不覆盖用户设置
+    log "沿用已有配置 ${CONF_FILE}"
+else
+    cat > "$CONF_FILE" <<EOF
+MUSIC_ROOT=${MUSIC_ROOT_VALUE}
+EOF
+    log "写入配置 ${CONF_FILE}（MUSIC_ROOT=${MUSIC_ROOT_VALUE}）"
+fi
+
+if [ ! -d "$MUSIC_ROOT_VALUE" ]; then
+    log "提示：音乐目录 ${MUSIC_ROOT_VALUE} 当前不存在，安装后可在应用设置里修改"
+fi
+
+exit 0
