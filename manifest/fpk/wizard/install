@@ -4,7 +4,7 @@
         "items": [
             {
                 "type": "text",
-                "field": "music_root",
+                "field": "wizard_music_root",
                 "label": "音乐库根目录",
                 "initValue": "/vol1/1000/Music",
                 "placeholder": "填 NAS 上的音乐目录绝对路径，例如 /vol1/1000/Music",

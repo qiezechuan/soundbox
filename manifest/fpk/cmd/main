@@ -7,7 +7,7 @@ PKG_APPDEST="${TRIM_APPDEST:-/var/apps/${APPNAME}/target}"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
 PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
 
-PORT="${SOUNDBOX_PORT:-8099}"
+PORT="${TRIM_SERVICE_PORT:-${SOUNDBOX_PORT:-8099}}"
 # 传 '/' 表示服务挂在根路径（nas-server 的 normalizeBasePath 会把 '/' 归一成空串）。
 # 注意不能传空串：FOLIA_BASE_PATH='' 是假值，会命中代码里的 `|| '/music'` 回退，
 # 结果服务挂在 /music 下、而 dist 是按根路径构建的，前端资源全 404。
@@ -20,6 +20,42 @@ LOG_FILE="${PKG_VAR}/${APPNAME}.log"
 DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
 
 log() { printf '[soundbox] %s\n' "$*"; }
+
+# 应用中心会把这段文字显示成"应用启动失败"的原因，比让用户翻日志友好得多
+user_visible_error() {
+    log "$*"
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && printf '%s\n' "$*" > "$TRIM_TEMP_LOGFILE" 2>/dev/null
+    return 0
+}
+
+# 解析实际使用的音乐目录：
+#   1) etc/soundbox.conf 里用户配置的 MUSIC_ROOT
+#   2) 用户已在应用设置里授权给音舱的目录（TRIM_DATA_ACCESSIBLE_PATHS，':' 分隔）
+#   3) 兜底默认值
+# run-as=package 时应用用户对 NAS 上的个人目录默认没有读权限，必须由用户在应用设置里授权，
+# 授权后的路径会出现在 TRIM_DATA_ACCESSIBLE_PATHS 里，这里据此做一次自动纠偏。
+resolve_music_root() {
+    local configured="$1"
+    if [ -d "$configured" ] && [ -r "$configured" ]; then
+        printf '%s' "$configured"
+        return 0
+    fi
+    local accessible="${TRIM_DATA_ACCESSIBLE_PATHS:-}"
+    local candidate=""
+    local old_ifs="$IFS"
+    IFS=':'
+    for candidate in $accessible; do
+        [ -n "$candidate" ] || continue
+        if [ -d "$candidate" ] && [ -r "$candidate" ]; then
+            log "配置目录 ${configured} 不可读，改用已授权目录 ${candidate}"
+            IFS="$old_ifs"
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    IFS="$old_ifs"
+    printf '%s' "$configured"
+}
 
 # 定位 Node：优先 fnOS 依赖应用的稳定软链，其次按应用所在卷兜底，最后系统 PATH
 find_node() {
@@ -72,15 +108,17 @@ do_start() {
     local node_bin
     node_bin="$(find_node)"
     if [ -z "$node_bin" ]; then
-        log "未找到 Node 运行时（需要 nodejs_v24），无法启动"
+        user_visible_error "未找到 Node 运行时（需要 nodejs_v24），无法启动音舱"
         return 1
     fi
 
     local music_root
-    music_root="$(read_conf MUSIC_ROOT "$DEFAULT_MUSIC_ROOT")"
+    music_root="$(resolve_music_root "$(read_conf MUSIC_ROOT "$DEFAULT_MUSIC_ROOT")")"
 
     if [ ! -d "$music_root" ]; then
-        log "警告：音乐目录不存在 ${music_root}，曲库会是空的（可在应用设置里改）"
+        user_visible_error "音乐目录不存在：${music_root}，请到应用设置里改成 NAS 上真实存在的目录"
+    elif [ ! -r "$music_root" ]; then
+        user_visible_error "音乐目录没有读取权限：${music_root}，请到应用设置里给音舱授权该文件夹"
     fi
 
     log "启动 node=${node_bin} 端口=${PORT} 音乐目录=${music_root}"
@@ -104,7 +142,7 @@ do_start() {
             return 0
         fi
         if ! is_running; then
-            log "进程已退出，最近日志："
+            user_visible_error "音舱进程启动后立即退出，请查看日志 ${LOG_FILE}"
             tail -n 20 "$LOG_FILE" 2>/dev/null
             return 1
         fi
@@ -154,7 +192,8 @@ do_status() {
         return 0
     fi
     log "stopped"
-    return 1
+    # fnOS 约定：status 退出码 0=运行中、3=未运行、1=失败
+    return 3
 }
 
 case "${1:-}" in
