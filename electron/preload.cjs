@@ -187,32 +187,7 @@ contextBridge.exposeInMainWorld('electron', {
     testAiConnection: (settings) => ipcRenderer.invoke('ai-test-connection', settings),
     listAiModels: (settings) => ipcRenderer.invoke('ai-list-models', settings),
     fetchLyricProxy: (url, init) => ipcRenderer.invoke('lyric-proxy-fetch', url, init),
-    getNeteasePort: () => ipcRenderer.invoke('get-netease-port'),
-    getNeteaseApiStatus: () => ipcRenderer.invoke('get-netease-api-status'),
-    getLoginDiagnostics: (providerId) => ipcRenderer.invoke('get-login-diagnostics', providerId),
-    runLoginSelfCheck: (providerId) => ipcRenderer.invoke('run-login-self-check', providerId),
-    // 'needed': a request needs the local service and finds it down (see startsAgainWhenNeeded).
-    restartNeteaseApi: (reason) => ipcRenderer.invoke('restart-netease-api', reason),
-    onNeteaseApiStatusChanged: (callback) => {
-        const listener = (_event, status) => callback(status);
-        ipcRenderer.on('netease-api-status-changed', listener);
-        return () => ipcRenderer.removeListener('netease-api-status-changed', listener);
-    },
-    getKugouApiStatus: () => ipcRenderer.invoke('kugou-api-status'),
-    kugouRequest: (operation, params) => ipcRenderer.invoke('kugou-api-request', operation, params),
-    qishuiRequest: (operation, params) => ipcRenderer.invoke('qishui-api-request', operation, params),
-    fnmusicRequest: (operation, params) => ipcRenderer.invoke('fnmusic-api-request', operation, params),
-    bodianRequest: (operation, params) => ipcRenderer.invoke('bodian-api-request', operation, params),
-    ytmRequest: (operation, params) => ipcRenderer.invoke('ytm-api-request', operation, params),
-    appleMusicRequest: (operation, params) => ipcRenderer.invoke('apple-music-request', operation, params),
-    spotifyRequest: (operation, params) => ipcRenderer.invoke('spotify-api-request', operation, params),
-    getQqPort: () => ipcRenderer.invoke('get-qq-port'),
-    getQqApiStatus: () => ipcRenderer.invoke('get-qq-api-status'),
-    onQqApiStatusChanged: (callback) => {
-        const listener = (_event, status) => callback(status);
-        ipcRenderer.on('qq-api-status-changed', listener);
-        return () => ipcRenderer.removeListener('qq-api-status-changed', listener);
-    },
+    // 音舱（soundbox）：在线音源与本机内嵌的第三方 API 后端已移除，主进程不再暴露对应通道。
     minimizeWindow: () => ipcRenderer.invoke('window-minimize'),
     toggleMaximizeWindow: () => ipcRenderer.invoke('window-toggle-maximize'),
     toggleFullscreenWindow: () => ipcRenderer.invoke('window-toggle-fullscreen'),

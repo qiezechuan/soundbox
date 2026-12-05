@@ -68,11 +68,8 @@ const artworkOf = (url: string): string => {
     if (/^https?:\/\/[^/]+\.(?:googleusercontent|ggpht)\.com\//.test(url)) {
         return url.replace(/=[swh]\d[^=/]*$/, '');
     }
-    // The providers the app resizes for: asked for one size, two URLs of one picture are one URL.
-    // NetEase serves a picture from any of its hosts (p1, p2, ...), over http or https.
-    return getSizedCoverUrl(url, 512)
-        .replace(/^http:/, 'https:')
-        .replace(/^https:\/\/p\d+\.music\.126\.net\//, 'https://p.music.126.net/');
+    // Covers are local (or Navidrome): asked for one size, two URLs of one picture are one URL.
+    return getSizedCoverUrl(url, 512).replace(/^http:/, 'https:');
 };
 
 /** Whether two cover URLs show one artwork, at whatever sizes. False where either is missing. */

@@ -5,15 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { getSizedCoverUrl } from '../utils/coverUrl';
 import { hasBlockingWindow } from '../utils/keyboardTargets';
 
-// Convert HTTP to HTTPS only for Netease CDN URLs
-const toSafeUrl = (url?: string): string | undefined => {
-    if (!url) return url;
-    // Only convert Netease CDN URLs to HTTPS
-    if (url.startsWith('http:') && url.includes('music.126.net')) {
-        return url.replace('http:', 'https:');
-    }
-    return url;
-};
+// 音舱只有本地封面（和可选的 Navidrome），没有需要单独升级到 HTTPS 的第三方 CDN。
+const toSafeUrl = (url?: string): string | undefined => url;
 
 // Carousel Item Component with safe blur animation
 const CarouselItem: React.FC<{

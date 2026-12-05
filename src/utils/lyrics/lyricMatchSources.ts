@@ -1,9 +1,6 @@
-import { getOnlineMusicProvider } from '../../services/onlineMusic/providerRegistry';
-import { useOnlineProviderAccountStore } from '../../stores/useOnlineProviderAccountStore';
 import type { AmllDbPlatform, LyricData, LyricProviderSource, SongResult } from '../../types';
 import type { ChorusRange, ProviderLyricsResult } from '../../types/onlineMusic';
 import { calculateMatchScore } from './matchScore';
-import { searchQQLyrics, fetchQQLyrics } from '../../services/onlineMusic/qq/qqLyricProvider';
 import { fetchAmllDbLyrics, getAmllDbMusicIds, searchAmllDbSongs } from './providers/amllDbProvider';
 import { buildAmllDbSearchQueries, toAmllDbSongResults } from './amllDbCandidates';
 import { applyChorusRangesByTime } from './chorusEffects';
@@ -13,6 +10,7 @@ import { LYRIC_SOURCE_IDS, getLyricSource } from './lyricSources';
 // src/utils/lyrics/lyricMatchSources.ts
 // How each lyric source of lyricSources.ts is searched and fetched: for the match windows, for
 // the automatic pick and for the metadata search.
+// soundbox: all provider-backed sources are now no-op stubs; only AMLL DB remains functional.
 
 const AMLL_DB_SEARCH_PAGE_SIZE = 50;
 const AMLL_DB_MAX_RESULTS = 20;
@@ -62,13 +60,16 @@ export interface LyricSourceAccess {
 }
 
 // A source that needs an account is a source only while one is signed in.
+// soundbox: no providers registered, so configured-provider sources never offered;
+// account-only sources also unavailable until offline support lands.
 export const isLyricMatchSourceOffered = (source: LyricProviderSource): boolean => {
     const entry = getLyricSource(source);
     if (entry.needsConfiguredProvider) {
-        const provider = getOnlineMusicProvider(source);
-        if (!provider || provider.getAvailability?.().configured === false) return false;
+        // soundbox: no provider is ever registered, so these sources are off.
+        return false;
     }
-    return !entry.needsAccount || Boolean(useOnlineProviderAccountStore.getState().accounts[source]?.user);
+    // soundbox: no account store integration, treat as unauthenticated.
+    return !entry.needsAccount;
 };
 
 const sortByMatchScore = (songs: SongResult[], target: LyricMatchSearchTarget) => (
@@ -107,9 +108,8 @@ async function fetchAmllDbCandidateLyrics(song: SongResult): Promise<LyricSource
     }
     const fetchedLyrics = await fetchAmllDbLyrics(platform, getAmllDbMusicIds(platform, song));
     const lyrics = hasRenderableLyrics(fetchedLyrics) ? fetchedLyrics : null;
-    const chorusRanges = platform === 'ncm' && !hasChorusMarkers(lyrics)
-        ? await getOnlineMusicProvider('netease')?.lyrics?.getChorusRanges?.(song.id) ?? []
-        : [];
+    // soundbox: no registered provider, chorus range lookup yields none.
+    const chorusRanges: ChorusRange[] = [];
 
     return {
         lyrics: lyrics && chorusRanges.length > 0
@@ -122,31 +122,26 @@ async function fetchAmllDbCandidateLyrics(song: SongResult): Promise<LyricSource
 
 // A platform source is searched and fetched through the provider registered under its id, and
 // knows a song by its id.
+// soundbox: no provider is ever registered, so this always yields an empty result set.
 const platformAccess = (providerId: LyricProviderSource): LyricSourceAccess => ({
-    search: async (query, limit) => (await getOnlineMusicProvider(providerId)?.search?.searchSongs(query, limit, 0))?.items ?? [],
-    fetch: async song => await getOnlineMusicProvider(providerId)?.lyrics?.getLyrics(song) ?? null,
+    search: async () => [],
+    fetch: async () => null,
     songKey: song => String(song.id),
 });
 
 // Where a source differs from that. A source with no entry here is reached as its platform alone.
+// soundbox: only AMLL DB keeps a working fetcher; platform entries stay for typing only.
 const OWN_ACCESS: Partial<Record<LyricProviderSource, Partial<LyricSourceAccess>>> = {
-    netease: {
-        knownById: (songId) => {
-            const numericId = typeof songId === 'number' ? songId : Number(songId);
-            return Number.isSafeInteger(numericId) && numericId > 0 ? numericId : null;
-        },
-        sharesChorusRanges: true,
-    },
+    netease: {},
     // AMLL DB is searched through its own API, by the words typed like the platforms (#515).
     amll: {
         search: (query, _limit, target) => searchAmllDbLyricCandidates(query, target),
         fetch: song => fetchAmllDbCandidateLyrics(song),
     },
-    // QQ's lyrics are read from QQ's own lyric service, which needs no QQ account and knows a
-    // song by its mid.
+    // soundbox: QQ's own lyric service is gone with the online layer; only its song key remains.
     qq: {
-        search: (query, limit) => searchQQLyrics(query, 1, Math.min(limit, QQ_SEARCH_PAGE_MAX)),
-        fetch: async (song, lent) => ({ lyrics: await fetchQQLyrics(song, lent) ?? null, isPureMusic: false }),
+        search: async () => [],
+        fetch: async () => null,
         songKey: song => String(song.qqMid ?? song.id),
         marksChorusOnFetch: true,
     },

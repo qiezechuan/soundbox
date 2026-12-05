@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import type { LocalSong } from '../../types';
 import type { LocalLibraryAssignment } from '../../types/localLibrary';
 import { FolderAutoMatchEditor } from '../local-library-entity/FolderAutoMatchEditor';
-import { LocalSongMetadataMatchDialog } from './LocalSongMetadataMatchDialog';
 
 // src/components/modal/LocalFolderSongInfoPanel.tsx
 // Hosts explicit folder-scoped automatic and per-song online matching workflows.
@@ -40,20 +39,10 @@ export const LocalFolderSongInfoPanel = ({ folderName, songs, assignments, isDay
                         songs={songs}
                         assignments={assignments}
                         isDaylight={isDaylight}
-                        onManualMatch={setManualMatchSong}
                         onChanged={onChanged}
                     />
                 </main>
             </div>
-            {manualMatchSong && (
-                <LocalSongMetadataMatchDialog
-                    song={manualMatchSong}
-                    assignment={assignmentBySongId.get(manualMatchSong.id)}
-                    isDaylight={isDaylight}
-                    onClose={() => setManualMatchSong(null)}
-                    onChanged={onChanged}
-                />
-            )}
         </div>
     );
 };

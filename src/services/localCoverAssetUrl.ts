@@ -1,6 +1,7 @@
 import type { LocalSong } from '../types';
 import { isValidLocalCoverAssetId, isLocalCoverWebRuntimeSupported } from './localCoverBinaryStore';
 import { getSizedCoverUrl } from '../utils/coverUrl';
+import { resolveNasCoverUrl } from './nasLibrary';
 
 // src/services/localCoverAssetUrl.ts
 // Resolves content-addressed local covers to stable Electron or same-origin Web resource URLs.
