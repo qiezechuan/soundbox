@@ -181,6 +181,25 @@ bash manifest/test-fpk.sh        # 本地模拟安装：解包 → 启停 → �
 服务挂在根路径 `http://<NAS>:8099/`，曲库缓存在应用 `var/` 目录（重启不重扫），
 配置在 `etc/soundbox.conf`。
 
+### 发版与版本号
+
+版本号只写在 `package.json` 的 `version`，其余落点由脚本同步，不要手改：
+
+```bash
+npm run bump:version                      # 补丁号 +1（修 bug）
+npm run bump:version -- minor             # 次版本 +1（加功能）
+npm run bump:version -- major             # 主版本 +1（不兼容的大改）
+npm run bump:version -- 1.4.0             # 直接指定
+npm run bump:version -- patch --dry-run   # 只看会改哪些文件，不写盘
+```
+
+脚本会把 `package-lock.json`、`USER_GUIDE_AUTO_OPEN_VERSION` 和
+`newFeaturesRelease.ts` 的 `i18nKey` 一并改掉，然后跑一遍 `check:versions` 复核，
+不通过就回滚。四语 `releaseNotes.vX_Y_Z` 的文案和 `features` 卡片清单仍需手工补。
+
+规则是语义化版本：打补丁就别动次版本，真的大改才升主版本。补丁号到 99 会顶住
+（Android 的 `versionCode` 会被截断），那时脚本会拦下来让你升次版本。
+
 ---
 
 ## 常见问题
