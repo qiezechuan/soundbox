@@ -17,6 +17,7 @@ import * as playback from './PlaybackPage';
 import * as player from './PlayerPage';
 import * as remote from './RemotePage';
 import * as storage from './StoragePage';
+import * as support from './SupportPage';
 
 // src/components/modal/settings/pages/index.ts
 // The page of every settings category. A category in settingsNavModel without an entry here does
@@ -42,6 +43,7 @@ const PAGE_MODULES: Record<SettingsSectionId, PageModule> = {
     graphics,
     mods,
     developer,
+    support,
 };
 
 const fromPages = <T>(read: (page: PageModule) => T) => (

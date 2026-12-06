@@ -2208,6 +2208,18 @@ export default {
     "normal": "标准",
     "chaotic": "混乱"
   },
+
+  "support": {
+    "groupTitle": "赞赏支持",
+    "headline": "请作者喝杯咖啡",
+    "scanHint": "微信或支付宝扫码，金额随意",
+    "note": "音舱完全免费，没有会员也没有广告。赞赏纯属自愿，不赞赏也照常使用全部功能；这笔钱只用来付服务器和音乐库的带宽。",
+    "qrAlt": "赞赏码",
+    "thanks": "谢谢每一位在这里听歌的人。",
+    "starGroupTitle": "其它支持方式",
+    "starLabel": "给项目点个 Star",
+    "starHint": "不花钱，也能帮上大忙"
+  },
   "help": {
     "title": "帮助",
     "navigation": "导航",
@@ -2497,6 +2509,7 @@ export default {
     "settingsPageGraphics": "动画与性能",
     "settingsPageMods": "模组",
     "settingsPageDeveloper": "开发者",
+    "settingsPageSupport": "赞赏支持",
     "settingsHeadingTheme": "主题",
     "settingsHeadingSongTheme": "歌曲主题",
     "settingsHeadingView": "视图",

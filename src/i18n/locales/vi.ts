@@ -2208,6 +2208,18 @@ export default {
     "normal": "Tiêu chuẩn",
     "chaotic": "Hỗn loạn"
   },
+
+  "support": {
+    "groupTitle": "Ủng hộ dự án",
+    "headline": "Mời tác giả một ly cà phê",
+    "scanHint": "Quét bằng WeChat hoặc Alipay, số tiền tùy ý",
+    "note": "Soundbox hoàn toàn miễn phí: không hội viên, không quảng cáo. Ủng hộ là tự nguyện và không lấy đi tính năng nào; tiền chỉ dùng cho máy chủ và băng thông của thư viện nhạc.",
+    "qrAlt": "Mã ủng hộ",
+    "thanks": "Cảm ơn tất cả những ai nghe nhạc ở đây.",
+    "starGroupTitle": "Cách khác để giúp",
+    "starLabel": "Gắn sao cho dự án",
+    "starHint": "Không tốn tiền mà giúp rất nhiều"
+  },
   "help": {
     "title": "Trợ giúp",
     "navigation": "Điều hướng",
@@ -2497,6 +2509,7 @@ export default {
     "settingsPageGraphics": "Hoạt họa & Hiệu năng",
     "settingsPageMods": "Quản lý Mod",
     "settingsPageDeveloper": "Dành cho nhà phát triển",
+    "settingsPageSupport": "Ủng hộ",
     "settingsHeadingTheme": "Chủ đề",
     "settingsHeadingSongTheme": "Chủ đề theo bài hát",
     "settingsHeadingView": "Chế độ xem",

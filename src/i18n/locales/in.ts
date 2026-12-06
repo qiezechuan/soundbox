@@ -2208,6 +2208,18 @@ export default {
     "normal": "normal",
     "chaotic": "kacau"
   },
+
+  "support": {
+    "groupTitle": "Dukung proyek",
+    "headline": "Traktir penulis segelas kopi",
+    "scanHint": "Pindai dengan WeChat atau Alipay, nominal bebas",
+    "note": "Soundbox gratis: tanpa keanggotaan, tanpa iklan. Dukungan sepenuhnya sukarela dan tidak mengurangi fitur apa pun; dananya hanya untuk server dan bandwidth pustaka musik.",
+    "qrAlt": "Kode dukungan",
+    "thanks": "Terima kasih untuk semua yang mendengarkan di sini.",
+    "starGroupTitle": "Cara lain membantu",
+    "starLabel": "Beri bintang pada proyek",
+    "starHint": "Tanpa biaya, sangat membantu"
+  },
   "help": {
     "title": "Bantuan",
     "navigation": "Navigasi",
@@ -2497,6 +2509,7 @@ export default {
     "settingsPageGraphics": "Gerakan & performa",
     "settingsPageMods": "Mod",
     "settingsPageDeveloper": "Pengembang",
+    "settingsPageSupport": "Dukungan",
     "settingsHeadingTheme": "Tema",
     "settingsHeadingSongTheme": "Tema lagu",
     "settingsHeadingView": "Tampilan",
