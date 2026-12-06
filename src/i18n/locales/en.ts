@@ -2218,7 +2218,9 @@ export default {
     "thanks": "Thank you to everyone listening here.",
     "starGroupTitle": "Other ways to help",
     "starLabel": "Star the project",
-    "starHint": "Costs nothing, helps a lot"
+    "starHint": "Costs nothing, helps a lot",
+    "bilibiliLabel": "Follow me on Bilibili",
+    "bilibiliHint": "Updates and videos land here first"
   },
   "help": {
     "title": "Help",

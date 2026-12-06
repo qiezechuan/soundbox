@@ -2218,7 +2218,9 @@ export default {
     "thanks": "Terima kasih untuk semua yang mendengarkan di sini.",
     "starGroupTitle": "Cara lain membantu",
     "starLabel": "Beri bintang pada proyek",
-    "starHint": "Tanpa biaya, sangat membantu"
+    "starHint": "Tanpa biaya, sangat membantu",
+    "bilibiliLabel": "Ikuti saya di Bilibili",
+    "bilibiliHint": "Pembaruan dan video terbit di sini"
   },
   "help": {
     "title": "Bantuan",
