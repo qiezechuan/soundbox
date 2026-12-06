@@ -2218,7 +2218,9 @@ export default {
     "thanks": "谢谢每一位在这里听歌的人。",
     "starGroupTitle": "其它支持方式",
     "starLabel": "给项目点个 Star",
-    "starHint": "不花钱，也能帮上大忙"
+    "starHint": "不花钱，也能帮上大忙",
+    "bilibiliLabel": "关注我的 B 站",
+    "bilibiliHint": "更新和宣传视频都发在这里"
   },
   "help": {
     "title": "帮助",

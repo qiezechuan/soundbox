@@ -2218,7 +2218,9 @@ export default {
     "thanks": "Cảm ơn tất cả những ai nghe nhạc ở đây.",
     "starGroupTitle": "Cách khác để giúp",
     "starLabel": "Gắn sao cho dự án",
-    "starHint": "Không tốn tiền mà giúp rất nhiều"
+    "starHint": "Không tốn tiền mà giúp rất nhiều",
+    "bilibiliLabel": "Theo dõi tôi trên Bilibili",
+    "bilibiliHint": "Cập nhật và video đều đăng ở đây"
   },
   "help": {
     "title": "Trợ giúp",
