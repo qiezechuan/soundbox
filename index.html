@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="音舱" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
     <title>音舱</title>
     <script src="/runtime-config.js"></script>
   <script type="importmap">
@@ -58,255 +58,144 @@
         flex-direction: column;
         align-items: center;
         gap: 28px;
-        opacity: 0;
-        /* 延迟淡入：命中缓存的秒开不会闪一下遮罩内容。 */
-        animation: app-splash-in 420ms ease 180ms forwards;
       }
 
-      /* 四块色块拼成的 F（版型同 public/icon.svg，配色同 build/icon-color.svg）。
-         容器按 250:340 的比例定宽，色块用百分比定位，跟着视口缩放。
-         循环动画：色块从上到下一块接一块向右滑一格，整个 F 像履带一样往右爬；
-         容器同时匀速向左退同样的距离，所以 F 留在原地、色块一直单向滑动，不走回头路。 */
-      #app-splash .app-splash-blocks {
+      /* 金属音符：public/splash-note.png（透明底，768px）。
+         每次启动完整播一遍 1.2s：弹性浮现 + 品牌粉辉光呼吸 + 对角光扫。 */
+      #app-splash .app-splash-note-wrap {
         position: relative;
-        width: clamp(88px, 15vw, 150px);
-        aspect-ratio: 250 / 340;
-        animation: app-splash-drift 2400ms linear infinite;
+        width: clamp(96px, 22vw, 168px);
+        aspect-ratio: 1;
       }
 
-      /* 每块两个动画：位移一圈 2400ms，颜色四圈换完一轮（每滑一次换一个颜色）。 */
-      #app-splash .app-splash-blocks span {
+      #app-splash .app-splash-note {
+        position: relative;
+        z-index: 2;
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        opacity: 0;
+        transform: scale(0.88);
+        filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.55));
+        animation: app-splash-note-rise 1200ms cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+      }
+
+      #app-splash .app-splash-glow {
         position: absolute;
-        border-radius: clamp(4px, 0.6vw, 6px);
-        animation-duration: 2400ms, 9600ms;
-        animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
-        animation-iteration-count: infinite;
+        inset: -22%;
+        z-index: 1;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          rgba(236, 72, 153, 0.45) 0%,
+          rgba(236, 72, 153, 0.18) 42%,
+          rgba(236, 72, 153, 0) 72%
+        );
+        opacity: 0;
+        animation: app-splash-glow 1200ms ease-out forwards;
       }
 
-      #app-splash .app-splash-blocks .is-top {
-        left: 40%;
-        top: 0;
-        width: 60%;
-        height: 24.71%;
-        background-color: #f7c918;
-        animation-name: app-splash-top-slide, app-splash-top-color;
+      /* 光扫：同一张音符图当遮罩，光条只从音符本体上滑过，矩形框里不会露边。 */
+      #app-splash .app-splash-sheen {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        pointer-events: none;
+        background-image: linear-gradient(
+          115deg,
+          rgba(255, 255, 255, 0) 36%,
+          rgba(255, 255, 255, 0.9) 50%,
+          rgba(255, 255, 255, 0) 64%
+        );
+        background-size: 260% 260%;
+        background-position: 125% 0%;
+        -webkit-mask-image: url('/splash-note.png');
+        mask-image: url('/splash-note.png');
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        mix-blend-mode: screen;
+        opacity: 0;
+        animation: app-splash-sheen 1200ms ease-in-out forwards;
       }
 
-      #app-splash .app-splash-blocks .is-stem {
-        left: 0;
-        top: 0;
-        width: 35.2%;
-        height: 45.88%;
-        background-color: #e3342a;
-        animation-name: app-splash-stem-slide, app-splash-stem-color;
-      }
-
-      #app-splash .app-splash-blocks .is-middle {
-        left: 0;
-        top: 49.41%;
-        width: 80%;
-        height: 23.53%;
-        background-color: #1f5bc6;
-        animation-name: app-splash-middle-slide, app-splash-middle-color;
-      }
-
-      #app-splash .app-splash-blocks .is-foot {
-        left: 0;
-        top: 76.47%;
-        width: 35.2%;
-        height: 23.53%;
-        background-color: #ffffff;
-        animation-name: app-splash-foot-slide, app-splash-foot-color;
-      }
-
-      @keyframes app-splash-in {
-        to {
+      @keyframes app-splash-note-rise {
+        0% {
+          opacity: 0;
+          transform: scale(0.88) translateY(8px);
+        }
+        45% {
           opacity: 1;
+          transform: scale(1.045) translateY(0);
+        }
+        70% {
+          transform: scale(0.995);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1);
         }
       }
 
-      /* 一圈里四块各向右滑 100/250 = 40% 的容器宽度，容器就向左退 40%，首尾相接。 */
-      @keyframes app-splash-drift {
-        from {
-          transform: translateX(20%);
-        }
-        to {
-          transform: translateX(-20%);
-        }
-      }
-
-      /* 位移是色块自身宽度的百分比，都等于容器宽度的 40%。 */
-      @keyframes app-splash-top-slide {
+      @keyframes app-splash-glow {
         0% {
-          transform: translateX(0);
+          opacity: 0;
+          transform: scale(0.9);
         }
-        22%,
+        40% {
+          opacity: 0.85;
+          transform: scale(1);
+        }
+        65% {
+          opacity: 0.4;
+          transform: scale(1.05);
+        }
         100% {
-          transform: translateX(66.67%);
+          opacity: 0.62;
+          transform: scale(1.02);
         }
       }
 
-      @keyframes app-splash-top-color {
-        0% {
-          background-color: #f7c918;
-        }
-        5.5% {
-          background-color: #1f5bc6;
-        }
-        25% {
-          background-color: #1f5bc6;
-        }
-        30.5% {
-          background-color: #ffffff;
-        }
-        50% {
-          background-color: #ffffff;
-        }
-        55.5% {
-          background-color: #e3342a;
-        }
-        75% {
-          background-color: #e3342a;
-        }
-        80.5%,
-        100% {
-          background-color: #f7c918;
-        }
-      }
-
-      /* 位移是色块自身宽度的百分比，都等于容器宽度的 40%。 */
-      @keyframes app-splash-stem-slide {
+      @keyframes app-splash-sheen {
         0%,
-        25% {
-          transform: translateX(0);
+        22% {
+          opacity: 0;
+          background-position: 125% 0%;
         }
-        47%,
+        40% {
+          opacity: 0.95;
+          background-position: 78% 22%;
+        }
+        62% {
+          opacity: 0.25;
+          background-position: 45% 55%;
+        }
         100% {
-          transform: translateX(113.64%);
-        }
-      }
-
-      @keyframes app-splash-stem-color {
-        0%,
-        6.25% {
-          background-color: #e3342a;
-        }
-        11.75% {
-          background-color: #f7c918;
-        }
-        31.25% {
-          background-color: #f7c918;
-        }
-        36.75% {
-          background-color: #1f5bc6;
-        }
-        56.25% {
-          background-color: #1f5bc6;
-        }
-        61.75% {
-          background-color: #ffffff;
-        }
-        81.25% {
-          background-color: #ffffff;
-        }
-        86.75%,
-        100% {
-          background-color: #e3342a;
-        }
-      }
-
-      /* 位移是色块自身宽度的百分比，都等于容器宽度的 40%。 */
-      @keyframes app-splash-middle-slide {
-        0%,
-        50% {
-          transform: translateX(0);
-        }
-        72%,
-        100% {
-          transform: translateX(50%);
-        }
-      }
-
-      @keyframes app-splash-middle-color {
-        0%,
-        12.5% {
-          background-color: #1f5bc6;
-        }
-        18% {
-          background-color: #ffffff;
-        }
-        37.5% {
-          background-color: #ffffff;
-        }
-        43% {
-          background-color: #e3342a;
-        }
-        62.5% {
-          background-color: #e3342a;
-        }
-        68% {
-          background-color: #f7c918;
-        }
-        87.5% {
-          background-color: #f7c918;
-        }
-        93%,
-        100% {
-          background-color: #1f5bc6;
-        }
-      }
-
-      /* 位移是色块自身宽度的百分比，都等于容器宽度的 40%。 */
-      @keyframes app-splash-foot-slide {
-        0%,
-        75% {
-          transform: translateX(0);
-        }
-        97%,
-        100% {
-          transform: translateX(113.64%);
-        }
-      }
-
-      @keyframes app-splash-foot-color {
-        0%,
-        18.75% {
-          background-color: #ffffff;
-        }
-        24.25% {
-          background-color: #e3342a;
-        }
-        43.75% {
-          background-color: #e3342a;
-        }
-        49.25% {
-          background-color: #f7c918;
-        }
-        68.75% {
-          background-color: #f7c918;
-        }
-        74.25% {
-          background-color: #1f5bc6;
-        }
-        93.75% {
-          background-color: #1f5bc6;
-        }
-        99.25%,
-        100% {
-          background-color: #ffffff;
+          opacity: 0;
+          background-position: -25% 100%;
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        #app-splash .app-splash-inner {
+        /* 静止展示：音符常亮 + 常亮辉光，光扫不播。 */
+        #app-splash .app-splash-note {
           opacity: 1;
+          transform: none;
           animation: none;
         }
 
-        /* 不动，保持拼好的 F。 */
-        #app-splash .app-splash-blocks,
-        #app-splash .app-splash-blocks span {
+        #app-splash .app-splash-glow {
+          opacity: 0.6;
+          transform: none;
           animation: none;
+        }
+
+        #app-splash .app-splash-sheen {
+          display: none;
         }
       }
     </style>
@@ -314,17 +203,18 @@
   <body>
     <div id="app-splash" role="status" aria-live="polite" aria-label="正在打开音舱">
       <div class="app-splash-inner">
-        <div class="app-splash-blocks" aria-hidden="true">
-          <span class="is-stem"></span>
-          <span class="is-top"></span>
-          <span class="is-middle"></span>
-          <span class="is-foot"></span>
+        <div class="app-splash-note-wrap" aria-hidden="true">
+          <span class="app-splash-glow"></span>
+          <img class="app-splash-note" src="/splash-note.png" alt="" draggable="false" />
+          <span class="app-splash-sheen"></span>
         </div>
       </div>
     </div>
     <script>
       (function () {
         try {
+          // 记录遮罩出现时刻，src/utils/appSplash.ts 据此保证音符动效至少播完一遍。
+          window.__APP_SPLASH_START__ = performance.now();
           // 需要透明背景的入口不能盖遮罩：OBS 浏览器源会被直接推流捕获，
           // Electron 的透明播放背景 / 壁纸窗口（main.cjs 传 splash=0）会在桌面上闪一个黑块。
           var params = new URLSearchParams(window.location.search);
