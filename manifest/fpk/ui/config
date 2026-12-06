@@ -7,7 +7,9 @@
             "protocol": "http",
             "port": "8099",
             "url": "/",
-            "allUsers": true
+            "allUsers": true,
+            "gatewayPrefix": "/app/soundbox",
+            "gatewaySocket": "app.sock"
         }
     }
 }

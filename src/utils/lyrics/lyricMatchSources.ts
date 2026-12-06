@@ -3,17 +3,20 @@ import type { ChorusRange, ProviderLyricsResult } from '../../types/onlineMusic'
 import { calculateMatchScore } from './matchScore';
 import { fetchAmllDbLyrics, getAmllDbMusicIds, searchAmllDbSongs } from './providers/amllDbProvider';
 import { buildAmllDbSearchQueries, toAmllDbSongResults } from './amllDbCandidates';
+import { fetchLrclibLyrics, searchLrclibSongs } from './providers/lrclibProvider';
+import { buildLrclibSearchQueries, toLrclibSongResults } from './lrclibCandidates';
 import { applyChorusRangesByTime } from './chorusEffects';
 import { hasRenderableLyrics } from './validity';
-import { LYRIC_SOURCE_IDS, getLyricSource } from './lyricSources';
+import { LYRIC_SOURCE_IDS, getLyricSource, isLyricSourceUnserved } from './lyricSources';
 
 // src/utils/lyrics/lyricMatchSources.ts
 // How each lyric source of lyricSources.ts is searched and fetched: for the match windows, for
 // the automatic pick and for the metadata search.
-// soundbox: all provider-backed sources are now no-op stubs; only AMLL DB remains functional.
+// soundbox: all provider-backed sources are now no-op stubs; AMLL DB and LRCLIB remain functional.
 
 const AMLL_DB_SEARCH_PAGE_SIZE = 50;
 const AMLL_DB_MAX_RESULTS = 20;
+const LRCLIB_MAX_RESULTS = 20;
 const MATCH_WINDOW_SEARCH_LIMIT = 50;
 // QQ's search has only ever been asked for one page of 20 songs at most.
 const QQ_SEARCH_PAGE_MAX = 20;
@@ -63,6 +66,10 @@ export interface LyricSourceAccess {
 // soundbox: no providers registered, so configured-provider sources never offered;
 // account-only sources also unavailable until offline support lands.
 export const isLyricMatchSourceOffered = (source: LyricProviderSource): boolean => {
+    if (isLyricSourceUnserved(source)) {
+        // soundbox: its own platform service is not in this build, so it is never asked.
+        return false;
+    }
     const entry = getLyricSource(source);
     if (entry.needsConfiguredProvider) {
         // soundbox: no provider is ever registered, so these sources are off.
@@ -120,6 +127,39 @@ async function fetchAmllDbCandidateLyrics(song: SongResult): Promise<LyricSource
     };
 }
 
+// LRCLIB 是公开歌词库：按 buildLrclibSearchQueries 的顺序搜，有结果就停。
+// 请求失败（网络错误、限流）时直接停止，不再发兜底请求，和 AMLL DB 的行为一致。
+export async function searchLrclibLyricCandidates(
+    query: string,
+    target: LyricMatchSearchTarget,
+): Promise<SongResult[]> {
+    for (const params of buildLrclibSearchQueries(query)) {
+        const items = await searchLrclibSongs(params);
+        if (items === null) {
+            return [];
+        }
+        const candidates = toLrclibSongResults(items);
+        if (candidates.length > 0) {
+            return sortByMatchScore(candidates, target).slice(0, LRCLIB_MAX_RESULTS);
+        }
+    }
+    return [];
+}
+
+// A candidate's lyric, fetched by the LRCLIB entry id its search gave. LRCLIB marks a recording it
+// believes is instrumental: that says nothing about the lyric of the song, so it is not reported.
+async function fetchLrclibCandidateLyrics(song: SongResult): Promise<LyricSourceLyrics | null> {
+    const id = Number(song.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return null;
+    }
+    const { lyrics } = await fetchLrclibLyrics(id);
+    return {
+        lyrics: hasRenderableLyrics(lyrics) ? lyrics : null,
+        isPureMusic: false,
+    };
+}
+
 // A platform source is searched and fetched through the provider registered under its id, and
 // knows a song by its id.
 // soundbox: no provider is ever registered, so this always yields an empty result set.
@@ -137,6 +177,16 @@ const OWN_ACCESS: Partial<Record<LyricProviderSource, Partial<LyricSourceAccess>
     amll: {
         search: (query, _limit, target) => searchAmllDbLyricCandidates(query, target),
         fetch: song => fetchAmllDbCandidateLyrics(song),
+    },
+    // LRCLIB is searched through its own public API, by the words typed. Its entries carry LRCLIB
+    // ids, so a saved match can be fetched again without searching.
+    lrclib: {
+        search: (query, _limit, target) => searchLrclibLyricCandidates(query, target),
+        fetch: song => fetchLrclibCandidateLyrics(song),
+        knownById: songId => {
+            const id = typeof songId === 'number' ? songId : Number(songId);
+            return Number.isSafeInteger(id) && id > 0 ? id : null;
+        },
     },
     // soundbox: QQ's own lyric service is gone with the online layer; only its song key remains.
     qq: {

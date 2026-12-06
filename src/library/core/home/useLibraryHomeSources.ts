@@ -56,6 +56,8 @@ export const useLibraryHomeSources = ({
         radio: state.showHomeTabRadio,
         explore: state.showHomeTabExplore,
         albums: state.showHomeTabAlbums,
+        artists: state.showHomeTabArtists,
+        genres: state.showHomeTabGenres,
         local: state.showHomeTabLocal,
     })));
     // The FM card doubles as the mode readout: the card is the only place the current mode shows
@@ -82,10 +84,12 @@ export const useLibraryHomeSources = ({
     ]);
 
     // The explore tab is gone after a switch to a provider without one, and a stored choice of it
-    // may be older than the switch.
+    // may be older than the switch. Same for a localised tab the settings no longer show.
+    const isTabVisible = (tab !== 'artists' || visibility.artists) && (tab !== 'genres' || visibility.genres);
     useEffect(() => {
         if (tab === 'explore' && !online.canUseExplore) setTab('playlist');
-    }, [online.canUseExplore, setTab, tab]);
+        else if (!isTabVisible) setTab('playlist');
+    }, [isTabVisible, online.canUseExplore, setTab, tab]);
 
     const localAvailability = getLocalLibraryAvailability();
     const tabs = useMemo(() => translateHomeTabs(resolveHomeTabs({

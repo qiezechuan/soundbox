@@ -8,6 +8,7 @@ import { ensureLocalSongCoverAsset } from '../../../../services/localMusicServic
 import { addSongsToLocalPlaylist, buildCanonicalLocalSongIdIndex, createLocalPlaylist, getLocalPlaylists, setLocalSongFavorite } from '../../../../services/localPlaylistService';
 import { applyLocalLibraryEntityDisplay, buildLocalQueue, buildNavidromeQueue, buildUnifiedLocalSong, buildUnifiedNavidromeSong, resolveLocalSongMetadata } from '../../../../services/playbackAdapters';
 import { getPrefetchedData, prefetchNearbySongs } from '../../../../services/prefetchService';
+import { recordLocalPlay } from '../../../../stores/useLocalPlayStatsStore';
 import { retireBlobUrl } from '../../../../services/playbackBlobUrls';
 import type { ThemeCacheSongKey } from '../../../../services/themeCache';
 import { hasRenderableLyrics } from '../../../../utils/appPlaybackHelpers';
@@ -418,6 +419,23 @@ export function useLibraryPlaybackController({
         return getFavoriteLocalPlaylist.songIds.includes(canonicalLocalSongIds.get(songId) ?? songId);
     }, [canonicalLocalSongIds, getFavoriteLocalPlaylist]);
 
+    /**
+     * 播放即收藏：开始播放的本地歌曲并进「我喜欢」歌单，首页「我的歌单」第一张就是它。
+     * 已经收藏过、或收藏歌单还没读出来时什么都不写（避免每首歌都落一次盘）。
+     */
+    const collectLocalSongOnPlay = useCallback(async (song: LocalSong) => {
+        const favoritePlaylist = getFavoriteLocalPlaylist;
+        if (!favoritePlaylist) return;
+        const songId = canonicalLocalSongIds.get(song.id) ?? song.id;
+        if (favoritePlaylist.songIds.includes(songId)) return;
+        try {
+            await addSongsToLocalPlaylist(favoritePlaylist.id, [song]);
+            await loadLocalPlaylists();
+        } catch (error) {
+            console.error('Failed to collect played local song', error);
+        }
+    }, [canonicalLocalSongIds, getFavoriteLocalPlaylist, loadLocalPlaylists]);
+
     const saveCurrentQueueAsLocalPlaylist = useCallback(async (name: string) => {
         const trimmedName = name.trim();
         if (!trimmedName) {
@@ -756,6 +774,10 @@ export function useLibraryPlaybackController({
         }
 
         shouldAutoPlayRef.current = start.autoplay;
+        // 首页「推荐」页签的最近播放 / 最常听按这次播放统计（stores/useLocalPlayStatsStore）。
+        recordLocalPlay(preparedLocalSong.id);
+        // 播放即收藏：并进「我喜欢」歌单（首页「我的歌单」）。
+        void collectLocalSongOnPlay(preparedLocalSong);
         askForSong(initialMeta.unifiedSong);
         // A new song starts at its beginning: a time to resume at was left for another song. A play
         // asked to start further in leaves its own for the deck's loadedmetadata; mpv loads there itself.
@@ -880,6 +902,7 @@ export function useLibraryPlaybackController({
         interruptStagePlaybackForMainTransition,
         navigateToPlaybackView,
         persistLastPlaybackCache,
+        collectLocalSongOnPlay,
         prewarmNearbyLocalSongs,
         restoreCachedThemeForSong,
         resolveLocalMetadataUI,

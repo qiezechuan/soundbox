@@ -18,6 +18,10 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseFile } from 'music-metadata';
+import { AuthService } from './auth/service.mjs';
+import { createAuthRouter } from './auth/router.mjs';
+import { resolveAuthDataDir, ensureDir } from './auth/paths.mjs';
+import { sendError } from './auth/http.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -45,6 +49,70 @@ function normalizeBasePath(value) {
 }
 
 const log = (...args) => console.log('[NAS-Music]', ...args);
+
+// ---------------------------------------------------------------------------
+// 账号体系（双通道登录：NAS 网关身份 + 应用内账号密码）
+// ---------------------------------------------------------------------------
+
+const AUTH_DATA_DIR = resolveAuthDataDir({ projectRoot: PROJECT_ROOT, env: process.env });
+
+/**
+ * 飞牛统一网关的 socket 路径。fnOS 会把 TRIM_APPDEST 注入进来，
+ * 应用监听 ${TRIM_APPDEST}/app.sock 后，用户从飞牛桌面点进来就已经带了 X-Trim-* 身份头。
+ * 非 FPK 环境（本地开发）没有这个目录，就不挂网关入口，只保留 TCP 直连。
+ */
+function resolveGatewaySocketPath() {
+    const explicit = String(process.env.SOUNDBOX_GATEWAY_SOCKET || '').trim();
+    const appDest = String(process.env.TRIM_APPDEST || '').trim();
+    const candidate = explicit || (appDest ? path.join(appDest, 'app.sock') : '');
+    if (!candidate) return '';
+    // 只认「父目录存在」的 socket 路径：TRIM_APPDEST 不存在时说明根本不在 FPK 里跑
+    const parent = path.dirname(candidate);
+    if (!fs.existsSync(parent)) {
+        log(`网关 socket 目录不存在（${parent}），跳过网关入口`);
+        return '';
+    }
+    // unix socket 路径有硬上限（macOS sun_path 104 字节）。超长时 listen 会报一个
+    // 名不副实的 EADDRINUSE，不如提前识别、老实退回 TCP 直连。
+    if (Buffer.byteLength(candidate) > 103) {
+        log(`网关 socket 路径过长（${Buffer.byteLength(candidate)} 字节 > 103），跳过网关入口，仅保留 TCP 直连`);
+        return '';
+    }
+    return candidate;
+}
+
+const GATEWAY_SOCKET_PATH = resolveGatewaySocketPath();
+
+/**
+ * 网关对外暴露的前缀，必须和 manifest/fpk/ui/config 里的 gatewayPrefix 一致。
+ * 经网关访问时页面地址是 /app/soundbox/...，服务端把这段前缀摘掉再走自己的路由。
+ */
+const GATEWAY_PREFIX = (() => {
+    const raw = String(process.env.SOUNDBOX_GATEWAY_PREFIX ?? '/app/soundbox').trim();
+    const trimmed = raw.replace(/\/+$/, '');
+    return trimmed === '' || trimmed === '/' ? '' : (trimmed.startsWith('/') ? trimmed : `/${trimmed}`);
+})();
+
+const authService = new AuthService({
+    dataDir: AUTH_DATA_DIR,
+    // 只有真的挂上了 app.sock，才对外宣称「NAS 账号可一键登录」——否则前端那个 Tab 一定是摆设
+    gatewayEnabled: Boolean(GATEWAY_SOCKET_PATH),
+});
+const handleAuthRoute = createAuthRouter({ service: authService, apiPrefix: API_PREFIX });
+
+// 无需会话的接口：健康检查（fnOS 用来判断服务是否起来）、以及 /nas/api/auth/* 自身
+const PUBLIC_API_PATHS = new Set([`${API_PREFIX}/health`]);
+
+// 访客（开启「允许未登录访客仅播放」时）能碰的只读接口：曲库、音频流、封面、歌词。
+// 别的接口一律要求登录，避免访客改设置或者触发重扫。
+const GUEST_READABLE = [
+    /^\/library$/,
+    /^\/stream\//,
+    /^\/cover\//,
+    /^\/lyric\//,
+];
+
+const isGuestReadable = (subPath) => GUEST_READABLE.some(pattern => pattern.test(subPath));
 
 // ---------------------------------------------------------------------------
 // 曲库扫描
@@ -423,29 +491,46 @@ async function serveFileWithRange(req, res, absPath, mime) {
 }
 
 // 把曲库配置注入 index.html：前端的 NAS 模式开关就是 window.__NAS_MUSIC__ 是否存在
-function injectRuntimeConfig(html) {
+// mountPrefix：经飞牛网关进来时的外层前缀（/app/soundbox），前端据此把 API / 资源都挂回自己的门牌号下
+function injectRuntimeConfig(html, mountPrefix = '') {
     const config = {
         root: libraryState.root,
         rootName: libraryState.rootName,
-        apiBase: API_PREFIX,
+        apiBase: `${mountPrefix}${API_PREFIX}`,
         basePath: BASE_PATH,
+        mountPrefix,
     };
     const script = `<script>window.__NAS_MUSIC__=${JSON.stringify(config).replace(/</g, '\\u003c')};</script>`;
     if (html.includes('</head>')) return html.replace('</head>', `${script}</head>`);
     return script + html;
 }
 
-async function serveIndexHtml(res) {
+/**
+ * dist 是按根路径（vite base '/'）构建的，资源引用写成 /assets/xxx。
+ * 经网关访问时页面挂在 /app/soundbox/ 下，这些绝对路径会跑到网关根目录去，
+ * 所以只在这一种入口下把 src/href 补上前缀 —— 直连 8099 时 HTML 原样返回。
+ */
+function rebaseHtmlAssetRefs(html, mountPrefix) {
+    if (!mountPrefix) return html;
+    // 若构建时已把 base 设为网关前缀（FOLIA_BASE_PATH=/app/soundbox/），HTML 里的资源
+    // 已经是 ${mountPrefix}/assets/...，此处必须幂等跳过，否则会拼成双前缀。
+    if (html.includes(`${mountPrefix}/assets/`) || html.includes(`${mountPrefix}/runtime-config.js`)) return html;
+    return html.replace(/(\s(?:src|href)=")\/(?!\/)/g, `$1${mountPrefix}/`);
+}
+
+async function serveIndexHtml(res, mountPrefix = '') {
     const indexPath = path.join(DIST_DIR, 'index.html');
     try {
         const html = await fsp.readFile(indexPath, 'utf-8');
-        res.writeHead(200, { 'Content-Type': STATIC_MIME['.html'], 'Cache-Control': 'no-store' }).end(injectRuntimeConfig(html));
+        const rebased = rebaseHtmlAssetRefs(html, mountPrefix);
+        res.writeHead(200, { 'Content-Type': STATIC_MIME['.html'], 'Cache-Control': 'no-store' })
+            .end(injectRuntimeConfig(rebased, mountPrefix));
     } catch {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }).end('dist/index.html 不存在，请先执行 npm run build');
     }
 }
 
-async function serveStatic(req, res, urlPath) {
+async function serveStatic(req, res, urlPath, mountPrefix = '') {
     let rel = urlPath.startsWith(BASE_PATH) ? urlPath.slice(BASE_PATH.length) : urlPath;
     if (rel.startsWith('/nas/')) {
         res.writeHead(404).end('not found');
@@ -471,12 +556,12 @@ async function serveStatic(req, res, urlPath) {
             res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('not found');
             return;
         }
-        await serveIndexHtml(res);
+        await serveIndexHtml(res, mountPrefix);
         return;
     }
 
     if (path.basename(abs) === 'index.html') {
-        await serveIndexHtml(res);
+        await serveIndexHtml(res, mountPrefix);
         return;
     }
 
@@ -489,128 +574,255 @@ async function serveStatic(req, res, urlPath) {
 // 路由
 // ---------------------------------------------------------------------------
 
-const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const pathname = decodeURIComponent(url.pathname);
+/**
+ * 同一个请求处理逻辑要挂两个 listener：
+ *   - TCP ${HOST}:${PORT}（直连 / PC 端 / 手机端 / 反代）：一律不信任 X-Trim-* 头
+ *   - Unix ${TRIM_APPDEST}/app.sock（飞牛桌面入口）：才允许按网关身份免密登录
+ * 所以用工厂函数带上 isGateway，而不是在请求里猜「是不是从网关来的」。
+ */
+function createRequestHandler({ isGateway }) {
+    return async (req, res) => {
+        const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        let pathname = decodeURIComponent(url.pathname);
 
-    // 无尾斜杠的基础路径重定向，保证前端相对资源解析正确
-    if (BASE_PATH && pathname === BASE_PATH) {
-        res.writeHead(307, { Location: `${BASE_PATH}/${url.search}` }).end();
-        return;
-    }
+        // 飞牛网关按 gatewayPrefix（/app/soundbox）转发，这里把外层前缀摘掉，
+        // 后面的路由 / 静态托管仍然是「应用自己的根」。mountPrefix 还会写进
+        // window.__NAS_MUSIC__.apiBase，让前端把 API 请求挂回同一个门牌号下。
+        let mountPrefix = '';
+        // 前缀剥离不再限定仅网关 socket：直连 8099 时首屏 HTML 里的资源也带 /app/soundbox/ 前缀
+        // （构建 base 已固定为网关前缀），这里统一剥掉，两条访问路径都能命中同一套路由。
+        if (GATEWAY_PREFIX && (pathname === GATEWAY_PREFIX || pathname.startsWith(`${GATEWAY_PREFIX}/`))) {
+            mountPrefix = GATEWAY_PREFIX;
+            pathname = pathname.slice(GATEWAY_PREFIX.length) || '/';
+        }
 
-    if (pathname === API_PREFIX + '/library') {
-        if (url.searchParams.get('force') === '1') scanLibrary({ force: true }).catch(() => {});
-        sendJson(res, 200, {
-            root: libraryState.root,
-            rootName: libraryState.rootName,
-            scannedAt: libraryState.scannedAt,
-            scanning: libraryState.scanning,
-            error: libraryState.error,
-            stats: libraryState.stats,
-            songs: libraryState.songs,
-        });
-        return;
-    }
-
-    if (pathname === API_PREFIX + '/rescan') {
-        scanLibrary({ force: true }).catch(() => {});
-        sendJson(res, 200, { ok: true, scanning: true });
-        return;
-    }
-
-    if (pathname.startsWith(API_PREFIX + '/stream/')) {
-        const id = pathname.slice((API_PREFIX + '/stream/').length);
-        const relPath = url.searchParams.get('path');
-        const abs = relPath ? safeJoinInsideRoot(relPath) : fileIndex.get(id);
-        if (!abs) {
-            res.writeHead(404).end('not found');
+        // 无尾斜杠的基础路径重定向，保证前端相对资源解析正确
+        if (BASE_PATH && pathname === BASE_PATH) {
+            res.writeHead(307, { Location: `${mountPrefix}${BASE_PATH}/${url.search}` }).end();
             return;
         }
-        const ext = path.extname(abs).toLowerCase();
-        await serveFileWithRange(req, res, abs, audioMimeByExt[ext] || 'application/octet-stream');
-        return;
-    }
 
-    if (pathname.startsWith(API_PREFIX + '/cover/')) {
-        const id = pathname.slice((API_PREFIX + '/cover/').length);
-        const entry = coverIndex.get(id);
-        if (!entry) {
-            res.writeHead(404).end('not found');
+        const isApi = pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);
+        if (!isApi) {
+            // 静态资源（前端 bundle、图标、字体）不需要登录，否则登录页本身都加载不出来
+            await serveStatic(req, res, pathname, mountPrefix);
             return;
         }
-        if (entry.assetId) {
-            const coverFile = path.join(CACHE_DIR, 'covers', entry.assetId.replace(/^folder-/, ''));
-            if (fs.existsSync(coverFile)) {
-                await serveFileWithRange(req, res, coverFile, entry.mime);
+
+        // ── 鉴权闸门 ───────────────────────────────────────────────────────
+        let auth;
+        try {
+            auth = await authService.authenticate(req, res, { isGateway });
+        } catch (error) {
+            log(`会话解析失败: ${error.stack || error.message}`);
+            sendError(res, 500, 'auth-error');
+            return;
+        }
+
+        // /auth/* 自己判权限（status 匿名可读，设置/改密/用户管理在里面自己拦）
+        if (await handleAuthRoute({ req, res, url, pathname, isGateway, auth })) return;
+
+        // 除健康检查外，所有 /nas/api/* 都必须有会话；访客模式只放行曲库/音频流/封面/歌词
+        if (!PUBLIC_API_PATHS.has(pathname) && !auth.user) {
+            const subPath = pathname.slice(API_PREFIX.length);
+            if (!(auth.guest && isGuestReadable(subPath))) {
+                sendError(res, 401, 'unauthorized');
                 return;
             }
-            // 内嵌封面缓存丢失：按需重新解析
-            const song = libraryState.songs.find(item => item.id === id);
-            if (song) {
-                try {
-                    const metadata = await parseFile(path.join(MUSIC_ROOT, song.relPath));
-                    const picture = metadata?.common?.picture?.[0];
-                    if (picture?.data) {
-                        const buffer = Buffer.isBuffer(picture.data) ? picture.data : Buffer.from(picture.data);
-                        res.writeHead(200, {
-                            'Content-Type': picture.format || 'image/jpeg',
-                            'Content-Length': buffer.length,
-                        }).end(buffer);
-                        return;
+        }
+
+        if (pathname === API_PREFIX + '/library') {
+            if (url.searchParams.get('force') === '1') scanLibrary({ force: true }).catch(() => {});
+            sendJson(res, 200, {
+                root: libraryState.root,
+                rootName: libraryState.rootName,
+                scannedAt: libraryState.scannedAt,
+                scanning: libraryState.scanning,
+                error: libraryState.error,
+                stats: libraryState.stats,
+                songs: libraryState.songs,
+            });
+            return;
+        }
+
+        if (pathname === API_PREFIX + '/rescan') {
+            scanLibrary({ force: true }).catch(() => {});
+            sendJson(res, 200, { ok: true, scanning: true });
+            return;
+        }
+
+        if (pathname.startsWith(API_PREFIX + '/stream/')) {
+            const id = pathname.slice((API_PREFIX + '/stream/').length);
+            const relPath = url.searchParams.get('path');
+            const abs = relPath ? safeJoinInsideRoot(relPath) : fileIndex.get(id);
+            if (!abs) {
+                res.writeHead(404).end('not found');
+                return;
+            }
+            const ext = path.extname(abs).toLowerCase();
+            await serveFileWithRange(req, res, abs, audioMimeByExt[ext] || 'application/octet-stream');
+            return;
+        }
+
+        if (pathname.startsWith(API_PREFIX + '/cover/')) {
+            const id = pathname.slice((API_PREFIX + '/cover/').length);
+            const entry = coverIndex.get(id);
+            if (!entry) {
+                res.writeHead(404).end('not found');
+                return;
+            }
+            if (entry.assetId) {
+                const coverFile = path.join(CACHE_DIR, 'covers', entry.assetId.replace(/^folder-/, ''));
+                if (fs.existsSync(coverFile)) {
+                    await serveFileWithRange(req, res, coverFile, entry.mime);
+                    return;
+                }
+                // 内嵌封面缓存丢失：按需重新解析
+                const song = libraryState.songs.find(item => item.id === id);
+                if (song) {
+                    try {
+                        const metadata = await parseFile(path.join(MUSIC_ROOT, song.relPath));
+                        const picture = metadata?.common?.picture?.[0];
+                        if (picture?.data) {
+                            const buffer = Buffer.isBuffer(picture.data) ? picture.data : Buffer.from(picture.data);
+                            res.writeHead(200, {
+                                'Content-Type': picture.format || 'image/jpeg',
+                                'Content-Length': buffer.length,
+                            }).end(buffer);
+                            return;
+                        }
+                    } catch (error) {
+                        log(`封面重建失败 ${song.relPath}: ${error.message}`);
                     }
-                } catch (error) {
-                    log(`封面重建失败 ${song.relPath}: ${error.message}`);
                 }
             }
-        }
-        if (entry.filePath) {
-            await serveFileWithRange(req, res, entry.filePath, entry.mime);
+            if (entry.filePath) {
+                await serveFileWithRange(req, res, entry.filePath, entry.mime);
+                return;
+            }
+            res.writeHead(404).end('not found');
             return;
         }
-        res.writeHead(404).end('not found');
-        return;
-    }
 
-    if (pathname.startsWith(API_PREFIX + '/lyric/')) {
-        const id = pathname.slice((API_PREFIX + '/lyric/').length);
-        const lyricPath = lyricIndex.get(id);
-        if (!lyricPath) {
-            sendJson(res, 200, { ok: true, text: null });
+        if (pathname.startsWith(API_PREFIX + '/lyric/')) {
+            const id = pathname.slice((API_PREFIX + '/lyric/').length);
+            const lyricPath = lyricIndex.get(id);
+            if (!lyricPath) {
+                sendJson(res, 200, { ok: true, text: null });
+                return;
+            }
+            try {
+                const text = await fsp.readFile(lyricPath, 'utf8');
+                sendJson(res, 200, { ok: true, text, fileName: path.basename(lyricPath), format: path.extname(lyricPath).slice(1) });
+            } catch (error) {
+                sendJson(res, 200, { ok: false, text: null, error: error.message });
+            }
             return;
         }
+
+        if (pathname === API_PREFIX + '/health') {
+            sendJson(res, 200, {
+                ok: true,
+                root: MUSIC_ROOT,
+                songs: libraryState.songs.length,
+                scanning: libraryState.scanning,
+                scannedAt: libraryState.scannedAt,
+            });
+            return;
+        }
+
+        // 到这儿还匹配不上，说明是 /nas/api/ 下的未知接口
+        sendError(res, 404, 'not-found');
+    };
+}
+
+// ---------------------------------------------------------------------------
+// 启动：TCP 直连 + 飞牛网关 socket
+// ---------------------------------------------------------------------------
+
+const server = http.createServer(createRequestHandler({ isGateway: false }));
+let gatewayServer = null;
+
+/**
+ * 挂上 ${TRIM_APPDEST}/app.sock。
+ * socket 文件是上次运行残留时先删掉，否则 listen 会 EADDRINUSE；
+ * 监听成功后 chmod 0666 —— 网关进程和本进程通常不是同一个用户，权限不够连不上。
+ */
+async function startGatewayListener(socketPath) {
+    const socketServer = http.createServer(createRequestHandler({ isGateway: true }));
+
+    const removeStaleSocket = async () => {
         try {
-            const text = await fsp.readFile(lyricPath, 'utf8');
-            sendJson(res, 200, { ok: true, text, fileName: path.basename(lyricPath), format: path.extname(lyricPath).slice(1) });
-        } catch (error) {
-            sendJson(res, 200, { ok: false, text: null, error: error.message });
+            const stat = await fsp.lstat(socketPath);
+            if (stat.isSocket() || stat.isFile()) await fsp.rm(socketPath, { force: true });
+        } catch {
+            // 不存在就不用管
         }
-        return;
+    };
+
+    const listenOnce = () => new Promise((resolve, reject) => {
+        const onError = (error) => {
+            socketServer.off('listening', onListening);
+            reject(error);
+        };
+        const onListening = () => {
+            socketServer.off('error', onError);
+            resolve();
+        };
+        socketServer.once('error', onError);
+        socketServer.once('listening', onListening);
+        socketServer.listen(socketPath);
+    });
+
+    try {
+        await listenOnce();
+    } catch (error) {
+        if (error.code !== 'EADDRINUSE') throw error;
+        log(`网关 socket 已被占用，清理残留后重试：${socketPath}`);
+        await removeStaleSocket();
+        await listenOnce();
     }
 
-    if (pathname === API_PREFIX + '/health') {
-        sendJson(res, 200, {
-            ok: true,
-            root: MUSIC_ROOT,
-            songs: libraryState.songs.length,
-            scanning: libraryState.scanning,
-            scannedAt: libraryState.scannedAt,
-        });
-        return;
+    // listen 回调不代表 socket 文件真的落地了（长路径在 macOS 上会报 EADDRINUSE，
+    // 某些内核还会静默失败）。这里必须眼见为实，否则前端会误以为网关通道可用。
+    if (!fs.existsSync(socketPath)) {
+        socketServer.close();
+        throw new Error(`socket 文件未生成：${socketPath}`);
     }
 
-    await serveStatic(req, res, pathname);
-});
+    try {
+        await fsp.chmod(socketPath, 0o666);
+    } catch (error) {
+        log(`网关 socket 授权失败（可能不影响使用）：${error.message}`);
+    }
+    gatewayServer = socketServer;
+    log(`网关入口已监听 ${socketPath}（X-Trim-* 身份头只在此入口生效）`);
+}
 
-bootstrapLibrary().finally(() => {
+bootstrapLibrary().finally(async () => {
+    // 账号表 / 会话表先读起来，避免第一批请求撞上未初始化
+    await ensureDir(AUTH_DATA_DIR).catch(() => {});
+    await authService.init().catch((error) => {
+        log(`账号数据加载失败: ${error.message}`);
+    });
+
     server.listen(PORT, HOST, () => {
         log(`服务已启动 http://${HOST}:${PORT}${BASE_PATH}/`);
         log(`音乐根目录: ${MUSIC_ROOT}`);
         log(`前端产物: ${DIST_DIR}`);
+        log(`账号数据目录: ${AUTH_DATA_DIR}`);
+        log(`登录通道: 应用内账号密码${GATEWAY_SOCKET_PATH ? ' + NAS 账号（网关）' : '（未挂网关入口，NAS 账号一键登录不可用）'}`);
     });
+
+    if (GATEWAY_SOCKET_PATH) {
+        startGatewayListener(GATEWAY_SOCKET_PATH).catch((error) => {
+            log(`网关入口启动失败（TCP 直连不受影响）: ${error.message}`);
+        });
+    }
 });
 
 process.on('SIGTERM', () => {
     log('收到 SIGTERM，关闭服务');
+    gatewayServer?.close();
     server.close(() => process.exit(0));
 });

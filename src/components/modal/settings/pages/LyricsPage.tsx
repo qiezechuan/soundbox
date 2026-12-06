@@ -9,13 +9,17 @@ import { setStatusMessage } from '../../../../stores/useStatusMessageStore';
 import { DEFAULT_LOCAL_LYRIC_FORMAT_ORDER, isSameLocalLyricFormatOrder, type LocalLyricFileFormat } from '../../../../utils/lyrics/localLyricFormatOrder';
 import { getLyricProviderPreferenceLabel } from '../../../../utils/lyrics/lyricSourceLabels';
 import { DEFAULT_PREFERRED_LYRIC_SOURCE } from '../../../../utils/lyrics/sourcePriority';
-import { Button, FoldedGroup, Group, OrderList, Reveal, Row, Segmented, Select, Toggle, Value, option, type SettingsGroupDef, type SettingsOptionDef } from '../kit';
+import { Button, FoldedGroup, Group, Link, OrderList, Reveal, Row, Segmented, Select, Toggle, Value, option, type SettingsGroupDef, type SettingsOptionDef } from '../kit';
 import { useSettingsPage } from './settingsPageContext';
 
 // src/components/modal/settings/pages/LyricsPage.tsx
 // The 歌词 page: where a song's lyrics come from, the two tools that shift and filter them (their
 // rows open the existing dialogs), the switch that segments lyrics into words with AI by itself, and
 // a folded group with the order in which lyric files beside a local song are preferred.
+
+// 两个公开歌词库的地址：AMLL TTML DB 的仓库说明里请求下游项目指回仓库，所以署名直接给链接。
+const AMLL_TTML_DB_URL = 'https://github.com/amll-dev/amll-ttml-db';
+const LRCLIB_URL = 'https://lrclib.net';
 
 const SOURCE: SettingsGroupDef = { id: 'lyrics', titleKey: 'options.settingsHeadingLyricSource' };
 const ADJUST: SettingsGroupDef = { id: 'lyricAdjust', titleKey: 'options.settingsHeadingLyricTiming' };
@@ -84,7 +88,18 @@ const LyricsPage: React.FC = () => {
 
     return (
         <>
-            <Group def={SOURCE}>
+            <Group
+                def={SOURCE}
+                foot={(
+                    <>
+                        {t('options.lyricSourceCreditLead')}
+                        <Link href={AMLL_TTML_DB_URL}>AMLL TTML DB</Link>
+                        {t('options.lyricSourceCreditAnd')}
+                        <Link href={LRCLIB_URL}>LRCLIB</Link>
+                        {t('options.lyricSourceCreditTail')}
+                    </>
+                )}
+            >
                 <Row option={O.autoBest} note={t(sources.includes('spotify') ? 'options.autoUseBestLyricDescSpotify' : 'options.autoUseBestLyricDesc')}>
                     <Toggle checked={lyric.autoBest} onChange={lyric.setAutoBest} />
                 </Row>

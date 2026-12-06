@@ -1,6 +1,6 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileUp, FolderOpen, Loader2, Music, ListMusic, User, Disc3, RefreshCw } from 'lucide-react';
+import { FileUp, FolderOpen, Loader2, Music, ListMusic, User, Disc3, RefreshCw, History, Tag } from 'lucide-react';
 import DesktopGrid3DSurface, { DesktopGrid3DAction } from './DesktopGrid3DSurface';
 import { LocalPlaylist, LocalSong, Theme } from '../../../../types';
 import type { GridViewCollectionDescriptor } from '../../../../components/app/home/gridViewCollectionAdapters';
@@ -26,6 +26,8 @@ const SECTION_ICONS: Record<LocalHomeSectionKey, React.ReactNode> = {
     albums: <Disc3 size={13} />,
     artists: <User size={13} />,
     playlists: <ListMusic size={13} />,
+    recent: <History size={13} />,
+    genres: <Tag size={13} />,
 };
 
 const ACTION_ICONS: Record<string, React.ReactNode> = {
@@ -101,11 +103,16 @@ export const LocalGrid3DView: React.FC<LocalGrid3DViewProps> = ({
     const [localAlbumIndex, setLocalAlbumIndex] = useDebouncedFocusSync(focusedAlbumIndex, setFocusedAlbumIndex);
     const [localArtistIndex, setLocalArtistIndex] = useDebouncedFocusSync(focusedArtistIndex, setFocusedArtistIndex);
     const [localPlaylistIndex, setLocalPlaylistIndex] = useDebouncedFocusSync(focusedPlaylistIndex, setFocusedPlaylistIndex);
+    // 推荐与风格只在首页里出现（没有别的视图要同步焦点），焦点留在本组件。
+    const [localRecentIndex, setLocalRecentIndex] = useState(0);
+    const [localGenreIndex, setLocalGenreIndex] = useState(0);
     const focus: Record<LocalHomeSectionKey, [number, (index: number) => void]> = {
         folders: [localFolderIndex, setLocalFolderIndex],
         albums: [localAlbumIndex, setLocalAlbumIndex],
         artists: [localArtistIndex, setLocalArtistIndex],
         playlists: [localPlaylistIndex, setLocalPlaylistIndex],
+        recent: [localRecentIndex, setLocalRecentIndex],
+        genres: [localGenreIndex, setLocalGenreIndex],
     };
 
     const activeSection = local.activeSection;

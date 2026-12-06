@@ -56,9 +56,9 @@ describe('normalizeBuildCommit', () => {
 });
 
 describe('resolveBuildKind', () => {
-    const upstreamCi = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'chthollyphile/folia-major' };
+    const upstreamCi = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'qiezechuan/soundbox' };
 
-    it('only treats GitHub Actions runs of the upstream repository as official', () => {
+    it('only treats GitHub Actions runs of this repository as official', () => {
         expect(resolveBuildKind(upstreamCi)).toEqual({ kind: 'official', host: null });
     });
 
@@ -71,8 +71,8 @@ describe('resolveBuildKind', () => {
     });
 
     it('marks fork CI and local builds as unofficial', () => {
-        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'someone/folia-major' }).kind).toBe('unofficial');
-        expect(resolveBuildKind({ GITHUB_REPOSITORY: 'chthollyphile/folia-major' }).kind).toBe('unofficial');
+        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'someone/soundbox' }).kind).toBe('unofficial');
+        expect(resolveBuildKind({ GITHUB_REPOSITORY: 'qiezechuan/soundbox' }).kind).toBe('unofficial');
         expect(resolveBuildKind({ FOLIA_BUILD_REPO: 'chthollyphile/folia-major' }).kind).toBe('unofficial');
         expect(resolveBuildKind({}).kind).toBe('unofficial');
     });

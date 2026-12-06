@@ -163,7 +163,7 @@ export interface LyricRenderOverride {
   antialias: 'global' | 'on' | 'off';
 }
 
-export type HomeViewTab = 'playlist' | 'local' | 'albums' | 'navidrome' | 'radio' | 'explore';
+export type HomeViewTab = 'playlist' | 'local' | 'albums' | 'navidrome' | 'radio' | 'explore' | 'artists' | 'genres';
 
 export type PlaybackContext = 'main' | 'stage';
 export type StageSource = 'stage-api' | 'now-playing' | 'playercap';
@@ -1509,6 +1509,7 @@ export interface LocalSong {
   trackNumber?: number;
   discNumber?: number;
   embeddedMetadataVersion?: number;
+  genre?: string; // Style tag read from the file (NAS scan keeps it); the homepage "genres" tab groups by it
 
   localCoverAssetId?: string; // Content-addressed preferred local cover stored in local_cover_assets
   localCoverSource?: import('./types/localCover').LocalCoverSourceKind;
@@ -1586,7 +1587,7 @@ export interface LocalPlaylist {
   isFavorite?: boolean;
 }
 
-export type LocalLibraryGroupType = 'folder' | 'album' | 'artist' | 'playlist';
+export type LocalLibraryGroupType = 'folder' | 'album' | 'artist' | 'playlist' | 'genre' | 'recommend';
 
 export interface LocalLibraryGroup {
   type: LocalLibraryGroupType;

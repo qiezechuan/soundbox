@@ -20,11 +20,36 @@ import { onlineHiddenScope } from '../directory/directoryVisibility';
 // 首页的来源与页签（纯规则，原样搬自 Grid3D）：当前在线 provider 的账户、歌单与能力；一级页签的列表、顺序与
 // 不可用原因（原先直接写在 Grid3D 的 JSX 里）；在线列表的加载态；本地导入的「忙」与扫描百分比。
 // 文案只给 i18n key（LibraryHomeMessage），由绑定翻译。
+//
+// 首页一级页签已本地化：歌单、专辑、推荐（最近播放 / 最常听）不再读在线音源，全部渲染本地曲库，
+// 各自对应一个本地 section（见 localSectionOfHomeTab）。在线只剩平台自己的探索页。
 
-const ONLINE_TABS: readonly LibraryHomeOnlineTab[] = ['playlist', 'radio', 'albums', 'explore'];
+/** 在线来源的页签：本地化之后只剩探索（平台自己的推荐页）。 */
+const ONLINE_TABS: readonly LibraryHomeOnlineTab[] = ['explore'];
 
 export const isOnlineHomeTab = (tab: LibraryHomeTabKey): tab is LibraryHomeOnlineTab => (
     (ONLINE_TABS as readonly string[]).includes(tab)
+);
+
+/**
+ * 读本地曲库的一级页签 → 本地 section（首页一级页签本地化后的唯一映射表）：
+ * 我的歌单 → playlists、专辑 → albums、推荐 → recent（最近播放 / 最常听）、歌手 → artists、
+ * 风格 → genres、本地 → folders。反过来查用 HOME_TAB_OF_LOCAL_SECTION（localHomeModel）。
+ */
+export const LOCAL_HOME_SECTION_OF_HOME_TAB = {
+    playlist: 'playlists',
+    albums: 'albums',
+    radio: 'recent',
+    artists: 'artists',
+    genres: 'genres',
+    local: 'folders',
+} as const;
+
+export type LocalizedHomeTab = keyof typeof LOCAL_HOME_SECTION_OF_HOME_TAB;
+
+/** 这个一级页签读本地曲库（本地化之后除探索与 Navidrome 外都是）。 */
+export const isLocalizedHomeTab = (tab: string): tab is LocalizedHomeTab => (
+    Object.prototype.hasOwnProperty.call(LOCAL_HOME_SECTION_OF_HOME_TAB, tab)
 );
 
 /** 翻译一条首页文案；翻译为空时用 fallback。 */
@@ -100,11 +125,14 @@ export type LibraryHomeTabVisibility = {
     radio: boolean;
     explore: boolean;
     albums: boolean;
+    artists: boolean;
+    genres: boolean;
     local: boolean;
 };
 
 /**
- * 一级页签：顺序是 歌单、电台、探索、专辑、本地、Navidrome；隐藏的页签不出现，不可用的带原因。
+ * 一级页签：顺序是 我的歌单、专辑、推荐、歌手、风格、本地、探索、Navidrome；隐藏的页签不出现，不可用的带原因。
+ * 除探索（平台自己的推荐页）与 Navidrome 外，页签都读本地曲库：可用与否只取决于本地曲库可用性。
  * 探索只在平台有推荐页时出现（没有时不是「不可用」，是没有这一页）。
  */
 export const resolveHomeTabs = ({
@@ -117,14 +145,19 @@ export const resolveHomeTabs = ({
     navidromeEnabled: boolean;
     online: Pick<LibraryHomeOnlineSource, 'providerLabel' | 'canUsePlaylists' | 'canUseAlbums' | 'canUseRadio' | 'canUseExplore'>;
     localAvailability: LibraryHomeLocalAvailability;
-}): LibraryHomeTab[] => [
-    ...(visibility.playlist ? [{ key: 'playlist' as const, label: { key: 'home.playlists' }, disabledReason: resolveOnlineTabUnavailableReason(online, 'playlist') }] : []),
-    ...(visibility.radio ? [{ key: 'radio' as const, label: { key: 'home.radioTab' }, disabledReason: resolveOnlineTabUnavailableReason(online, 'radio') }] : []),
-    ...(visibility.explore && online.canUseExplore ? [{ key: 'explore' as const, label: { key: 'home.explore' } }] : []),
-    ...(visibility.albums ? [{ key: 'albums' as const, label: { key: 'home.albums' }, disabledReason: resolveOnlineTabUnavailableReason(online, 'albums') }] : []),
-    ...(visibility.local ? [{ key: 'local' as const, label: { key: 'localMusic.folder' }, disabledReason: resolveLocalUnavailableReason(localAvailability) }] : []),
-    ...(navidromeEnabled ? [{ key: 'navidrome' as const, label: { key: 'navidrome.title', fallback: 'Navidrome' } }] : []),
-];
+}): LibraryHomeTab[] => {
+    const localReason = resolveLocalUnavailableReason(localAvailability);
+    return [
+        ...(visibility.playlist ? [{ key: 'playlist' as const, label: { key: 'localMusic.myPlaylists', fallback: 'My playlists' }, disabledReason: localReason }] : []),
+        ...(visibility.albums ? [{ key: 'albums' as const, label: { key: 'localMusic.albums' }, disabledReason: localReason }] : []),
+        ...(visibility.radio ? [{ key: 'radio' as const, label: { key: 'localMusic.recommended' }, disabledReason: localReason }] : []),
+        ...(visibility.artists ? [{ key: 'artists' as const, label: { key: 'localMusic.artists' }, disabledReason: localReason }] : []),
+        ...(visibility.genres ? [{ key: 'genres' as const, label: { key: 'localMusic.genres' }, disabledReason: localReason }] : []),
+        ...(visibility.local ? [{ key: 'local' as const, label: { key: 'localMusic.folders' }, disabledReason: localReason }] : []),
+        ...(visibility.explore && online.canUseExplore ? [{ key: 'explore' as const, label: { key: 'home.explore' } }] : []),
+        ...(navidromeEnabled ? [{ key: 'navidrome' as const, label: { key: 'navidrome.title', fallback: 'Navidrome' } }] : []),
+    ];
+};
 
 /**
  * 在列表里按 delta 找下一个可用项（绕回）；全都不可用时返回 -1。两套首页的 Tab / F6 循环共用。
@@ -201,14 +234,15 @@ export const resolveHomeDirectoryKey = ({
     localSection: string;
     navidromeSection: string;
 }): string => {
-    if (tab === 'local') return directoryKey({ source: 'local', section: localSection });
+    // 本地化页签各自一个本地目录会话（我的歌单按本地的 playlists，推荐按 recent），互不共用筛选与批选。
+    if (isLocalizedHomeTab(tab)) return directoryKey({ source: 'local', section: LOCAL_HOME_SECTION_OF_HOME_TAB[tab] });
     if (tab === 'navidrome') return directoryKey({ source: 'navidrome', section: navidromeSection });
-    return directoryKey({ source: 'online', providerId, section: tab === 'playlist' ? 'playlists' : tab });
+    return directoryKey({ source: 'online', providerId, section: tab });
 };
 
 /** 首页当前列表的隐藏作用域：在线按 provider，本地与 Navidrome 各一个。 */
 export const resolveHomeHiddenScope = (tab: LibraryHomeTabKey, providerId: string): LibraryHiddenScope => (
-    tab === 'local' ? 'local' : tab === 'navidrome' ? 'navidrome' : onlineHiddenScope(providerId)
+    isLocalizedHomeTab(tab) ? 'local' : tab === 'navidrome' ? 'navidrome' : onlineHiddenScope(providerId)
 );
 
 /** 首页的一个来源：在线（歌单 / 电台 / 探索 / 专辑）、本地、Navidrome。 */
@@ -232,7 +266,7 @@ export const resolveHomeSourceGroups = (tabs: readonly LibraryHomeTabView[]): Li
         groups.push({ source, tabs: members, ...(enabled ? {} : { disabledReason: members[0].disabledReason }) });
     };
     push('online', tabs.filter(tab => isOnlineHomeTab(tab.key)));
-    push('local', tabs.filter(tab => tab.key === 'local'));
+    push('local', tabs.filter(tab => isLocalizedHomeTab(tab.key)));
     push('navidrome', tabs.filter(tab => tab.key === 'navidrome'));
     return groups;
 };

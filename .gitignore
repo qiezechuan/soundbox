@@ -123,3 +123,13 @@ build-out/
 # 本地运行时与构建缓存
 temp/
 dist/
+# 本地打包校验/构建现场与编辑器备份，不进仓库
+.fpk-check2/
+.fpk-verify/
+.fpk-
+dist.pre-gateway/
+build/icon.iconset/
+temp-lrclib-e2e.ts
+manifest/fpk/ui/config_2*
+# 带时间戳的备份副本（编辑器/打包工具产生）
+*_20[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9].*

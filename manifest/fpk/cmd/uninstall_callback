@@ -1,3 +1,40 @@
 #!/bin/bash
-# 卸载后：外部挂载点无自定义清理，音乐文件与配置目录由系统回收策略处理
+# 卸载后：按卸载向导的选择处理应用数据
+#   wizard_data_action=keep   保留数据（曲库索引、缩略图缓存、播放统计、端口配置）
+#   wizard_data_action=delete 删除应用数据（不可恢复）；音乐文件在共享目录里，不受影响
+APPNAME="soundbox"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
+PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
+
+log() { printf '[soundbox-uninstall] %s\n' "$*"; }
+
+# 只删系统交给我们的应用数据目录：变量为空、或路径不像 /var/apps/<app>/{var,etc} 时一律跳过
+safe_rm() {
+    target="$1"
+    case "$target" in
+        ""|"/"|"/var"|"/var/apps"|"/vol1"|"/vol2"|"/vol3"|"/vol4"|"/vol5")
+            log "拒绝删除可疑路径：$target"
+            return 0
+            ;;
+    esac
+    case "$target" in
+        /var/apps/*|/vol*/*/apps/*|/vol*/@appstore/*|/vol*/*/@appstore/*)
+            log "删除应用数据：$target"
+            rm -rf "$target"
+            ;;
+        *)
+            log "路径不在应用数据白名单内，跳过：$target"
+            ;;
+    esac
+}
+
+case "${wizard_data_action:-keep}" in
+    delete)
+        safe_rm "$PKG_VAR"
+        safe_rm "$PKG_ETC"
+        ;;
+    keep|*)
+        log "保留应用数据：$PKG_VAR"
+        ;;
+esac
 exit 0

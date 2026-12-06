@@ -164,6 +164,7 @@ const toLocalSong = (payload: NasSongPayload, rootName: string, addedAt: number)
         replayGainTrackPeak: payload.replayGainTrackPeak,
         replayGainAlbumGain: payload.replayGainAlbumGain,
         replayGainAlbumPeak: payload.replayGainAlbumPeak,
+        genre: payload.genre || undefined,
         folderName: payload.folderName || rootName,
         localCoverAssetId: coverAssetId,
         hasLocalLyrics: Boolean(payload.hasLyric),
