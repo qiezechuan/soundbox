@@ -31,11 +31,19 @@ const IDLE: LibraryHomeActionsSnapshot = {
     refreshingFolders: false,
     importingPlaylist: false,
     scan: null,
+    nasMode: false,
+};
+
+/** 目录接口的失败原因 → 提示文案（NAS 模式下选目录失败时用）。 */
+const NAS_FOLDER_NOTICE_KEY: Record<string, string> = {
+    forbidden: 'localMusic.nasFolderForbidden',
+    missing: 'localMusic.nasFolderMissing',
+    failed: 'localMusic.nasFolderFailed',
 };
 
 /** 创建首页动作控制器。端口在调用时现读（宿主每次渲染都可能换新的曲库与回调）。 */
 export const createLibraryHomeActions = (port: LibraryHomePort): LibraryHomeActionsController => {
-    let snapshot = IDLE;
+    let snapshot: LibraryHomeActionsSnapshot = { ...IDLE, nasMode: port.isNasLibraryMode?.() ?? false };
     const listeners = new Set<() => void>();
     let stopScanProgress: (() => void) | null = null;
 
@@ -75,6 +83,24 @@ export const createLibraryHomeActions = (port: LibraryHomePort): LibraryHomeActi
 
         importFolder: async () => {
             if (isHomeImportBusy(snapshot)) return BUSY;
+            const pickNasMusicFolder = port.pickNasMusicFolder;
+            if (snapshot.nasMode && pickNasMusicFolder) {
+                // 面板模式：弹出应用内目录浏览器挑一个音乐文件夹，选中的目录成为曲库根
+                patch({ importingFolder: true });
+                try {
+                    const switched = await pickNasMusicFolder();
+                    if (!switched) return OK; // 用户取消，不算失败
+                    port.notify({ kind: 'status', type: 'success', message: { key: 'localMusic.nasFolderSwitched', values: { name: switched } } });
+                    return OK;
+                } catch (error) {
+                    const code = (error as { code?: string } | null)?.code || 'failed';
+                    console.error('[LibraryHome] Failed to switch NAS music folder:', error);
+                    port.notify({ kind: 'alert', message: { key: NAS_FOLDER_NOTICE_KEY[code] || 'localMusic.nasFolderFailed' } });
+                    return FAILED;
+                } finally {
+                    patch({ importingFolder: false });
+                }
+            }
             const unavailable = resolveLocalUnavailableReason(port.localAvailability());
             if (unavailable) {
                 port.notify({ kind: 'alert', message: unavailable });
@@ -96,13 +122,24 @@ export const createLibraryHomeActions = (port: LibraryHomePort): LibraryHomeActi
 
         refreshFolders: async () => {
             if (isHomeImportBusy(snapshot)) return BUSY;
+            const nasMode = Boolean(snapshot.nasMode);
             patch({ refreshingFolders: true });
             try {
+                // 面板模式的刷新是让后端重扫音乐目录，扫描可能持续几分钟：先给「已开始」，扫完再给结果
+                if (nasMode) {
+                    port.notify({ kind: 'status', type: 'info', message: { key: 'localMusic.nasRescanStarted' } });
+                }
                 const imported = await port.resyncAllFolders();
                 if (imported > 0) void port.refreshLocalSongs();
+                if (nasMode) {
+                    port.notify({ kind: 'status', type: 'success', message: { key: 'localMusic.nasRescanFinished' } });
+                }
                 return OK;
             } catch (error) {
                 console.error('[LibraryHome] Failed to resync local folders:', error);
+                if (nasMode) {
+                    port.notify({ kind: 'status', type: 'error', message: { key: 'localMusic.nasFolderFailed' } });
+                }
                 return FAILED;
             } finally {
                 patch({ refreshingFolders: false });

@@ -164,6 +164,8 @@ export type LibraryHomeActionsSnapshot = {
     refreshingFolders: boolean;
     importingPlaylist: boolean;
     scan: LibraryHomeScanProgress | null;
+    /** NAS（面板）模式：导入文件夹变成「选音乐目录」，刷新变成「重新扫描曲库」。 */
+    nasMode?: boolean;
 };
 
 /** 首页动作的结果（存判别式；要显示的提示已经经端口发出）。 */
@@ -194,6 +196,10 @@ export type LibraryHomeOpenCollection = (collection: LibraryCollectionDescriptor
  */
 export interface LibraryHomePort {
     localAvailability(): LibraryHomeLocalAvailability;
+    /** 是否跑在面板（NAS）模式：后端管曲库，没有浏览器文件夹句柄可用。 */
+    isNasLibraryMode?(): boolean;
+    /** 面板模式：弹出应用内目录浏览器选一个音乐文件夹并切为曲库根；返回选中的文件夹名，取消时 null。 */
+    pickNasMusicFolder?(): Promise<string | null>;
     /** 选一个文件夹导入；返回新导入的歌曲数。 */
     importFolder(): Promise<number>;
     /** 重扫全部导入根；返回新导入的歌曲数。 */
