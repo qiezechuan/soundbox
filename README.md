@@ -152,15 +152,26 @@ node server/nas-server.mjs    # 启动后端，默认 127.0.0.1:8099
 
 ## 打包为飞牛应用
 
+打包走飞牛官方 `fnpack`（不再自建 tar）。先装官方工具：
+
+```bash
+# macOS Apple Silicon；其它平台见 https://developer.fnnas.com/docs/cli/fnpack/
+curl -o fnpack https://static2.fnnas.com/fnpack/fnpack-1.3.4-darwin-arm64
+chmod +x fnpack && mv fnpack ~/bin/fnpack
+```
+
+然后：
+
 ```bash
 npm run build                    # 生成 dist/（需要 Node 24）
 bash manifest/build-fpk.sh       # 产出 soundbox.fpk
 bash manifest/test-fpk.sh        # 本地模拟安装：解包 → 启停 → 接口断言
 ```
 
-`build-fpk.sh` 把 `dist/`、`server/nas-server.mjs` 和 `music-metadata` 的依赖闭包
-（14 个纯 JS 包，约 1 MB）塞进 `app.tgz`，再连同 `manifest` / `cmd` / `config` / `wizard` / `ui`
-打成 `soundbox.fpk`（约 13 MB）。常用参数：
+`build-fpk.sh` 按官方目录树铺出 `manifest` / `ICON.PNG` / `ICON_256.PNG` / `app/` / `cmd/` /
+`config/` / `wizard/`（桌面入口在 `app/ui`，`dist/`、`server/`、`music-metadata` 的依赖闭包
+14 个纯 JS 包约 1 MB 一起进 `app/`），再交给 `fnpack build` 打成 `soundbox.fpk`（约 13 MB）。
+常用参数：
 
 | 参数 | 说明 |
 | --- | --- |
@@ -169,17 +180,41 @@ bash manifest/test-fpk.sh        # 本地模拟安装：解包 → 启停 → �
 | `--skip-build` | `dist/` 已是最新时跳过 `npm run build` |
 | `--out <path>` | 指定产物路径 |
 | `--keep-stage` | 保留 `.fpk-build/` 现场便于排查 |
+| `--key <key> --cert <crt>` | 用指定开发者证书签名（也可先 `fnpack cert import` 导入，脚本会自动使用） |
+| `--nosign` | 打无签名调试包，**不能提交上架** |
+
+### 上架签名
+
+飞牛要求上架包由当前开发者的有效证书签名，`--nosign` 包后台直接拒收。
+
+```bash
+# 1) 生成 CSR，只把 developer.csr 上传到开发者中心申请证书
+openssl req -new -newkey rsa:2048 -nodes -keyout developer.key -out developer.csr \
+  -subj "/CN=fnOS Development/O=fnOS/OU=P1"
+
+# 2) 拿到 developer.crt 后导入本地
+fnpack cert import -key ./developer.key -crt ./developer.crt
+fnpack cert status
+
+# 3) 重新签包（build-fpk.sh 检测到证书会自动签名）
+bash manifest/build-fpk.sh
+```
+
+`developer.key` 绝不能进仓库、也不能进 `.fpk`；签名包重新打一次后要重跑 `test-fpk.sh`，
+上架测试对象必须是最终签名包，不要测完再改内容。
 
 ### 安装与使用
 
 1. 飞牛应用中心 → **手动安装** → 选 `soundbox.fpk`
 2. 应用中心会按 manifest 的 `install_dep_apps=nodejs_v24` 自动装好 Node 运行时
-3. 向导第一步填音乐库目录（默认 `/vol1/1000/Music`）
+3. 向导只让你确认 Web 端口（默认 `8099`）；音乐目录不在向导里填，装好后到
+   **系统设置 → 应用 → 音舱 → 应用设置 → 可访问文件 → ＋添加** 点选音乐文件夹，
+   音舱会自动识别并扫描
 
 装好后可在应用设置里改目录，改完自动重启并重扫；面板模式下也可直接在应用内浏览目录树选择音乐文件夹。
 
-服务挂在根路径 `http://<NAS>:8099/`，曲库缓存在应用 `var/` 目录（重启不重扫），
-配置在 `etc/soundbox.conf`。
+服务挂在根路径 `http://<NAS>:8099/`（同时注册统一网关 `/app/soundbox`），曲库缓存在应用 `var/` 目录
+（重启不重扫），配置在 `etc/soundbox.conf`。
 
 ### 发版与版本号
 
