@@ -4328,26 +4328,26 @@ export default {
       }
     },
     "v0_7_29": {
-      "intro": "欢迎来到 0.7.29「Feynman Update」：这是一次重大更新。私人 FM 有了自己的电台墙，新增歌词样式「隐喻」，还能一键检测这台电脑跑得动多高的画质。",
-      "radioWall": {
-        "title": "Lattice 电台墙",
-        "description": "私人 FM 下进 Lattice 是一圈卡牌的电台墙，接下来的歌是问号卡，轮到时翻开。普通队列也能在设置里把「墙面形态」换成电台墙。"
+      "intro": "这是「我的音舱」这一次的功能更新：图标换成扁平音符，安装向导能直接点选音乐目录，设置里的文字也不再冒光标了。",
+      "appIcon": {
+        "title": "新图标与更清爽的启动",
+        "description": "应用换上了扁平音符图标，桌面与安装包里外一致；启动时音符以 1.2 秒的金属弹入动画落位。"
       },
-      "metaphor": {
-        "title": "新歌词样式：隐喻",
-        "description": "墨色融球、半调网点和物理线稿拼成的版面，随节拍硬切镜头。智能动感下有「湮灭对撞」，纯音乐也会一段段换图。"
+      "installer": {
+        "title": "安装向导：点选目录就能用",
+        "description": "安装时不必再手输音乐路径，在面板里点「可访问文件」授权音乐目录即可，端口也能自己填。装完会自动完成授权。"
       },
-      "perfCheck": {
-        "title": "性能检测与更快的分析",
-        "description": "「动画与性能」第一行可以测开着分析时的帧率，并推荐合适的分辨率、抗锯齿和帧率限制。Windows 上人声与鼓点分离快了很多，不再拖慢画面。"
+      "account": {
+        "title": "账号与卸载选项",
+        "description": "设置里补齐了账号体系入口；卸载时可以选择是否一并清理本地数据。"
       },
-      "shuffleSearch": {
-        "title": "随机播放与搜索历史",
-        "description": "专辑、歌单和歌手热门的「播放全部」旁边多了随机播放；播放控制里可开「一轮不重复」。搜索框和命令面板会列出搜过的词。"
+      "localOnly": {
+        "title": "只认你自己的音乐",
+        "description": "清理了在线音源相关的入口与话术，播放、歌词和封面都走本地库，界面名称统一成「音舱」。"
       },
-      "moreDetails": {
-        "title": "更多改进",
-        "description": "AI 设置独立成「AI 服务」页。遥控窗口有了自己的设置页，可显示两句歌词。点击穿透时锁旁边能切换置顶。封面取色的强调色更耐看。Apple Music 自己上传的歌能播放了。"
+      "polish": {
+        "title": "细节修复",
+        "description": "帮助页去掉了上游项目的冗余一行；设置页点文字不再出现无法编辑的光标。换过音乐目录后扫不出歌的问题也修好了。"
       }
     },
     "v0_7_28": {
@@ -4880,6 +4880,23 @@ export default {
     "deleteFolderNote": "磁盘文件不变。",
     "deleteSubfolderMessage": "移除“{{folderName}}”并忽略扫描，可在全部视图恢复。磁盘文件不变。",
     "deleteRootFolderMessage": "从曲库移除“{{folderName}}”及全部歌曲。磁盘文件不变。",
+    "selectMusicFolder": "选择音乐目录",
+    "selectMusicFolderPending": "正在切换...",
+    "nasFolderTitle": "音乐文件夹设置",
+    "nasFolderSubtitle": "选择存放音乐的文件夹，可浏览已授权的目录",
+    "nasFolderUse": "使用此文件夹",
+    "nasFolderUp": "上一级",
+    "nasFolderReload": "重新加载",
+    "nasFolderRetry": "重试",
+    "nasFolderEmpty": "这里没有子文件夹",
+    "nasFolderCurrent": "当前：{{name}}",
+    "nasSongCount": "{{count}} 首",
+    "nasFolderForbidden": "该文件夹不在可访问范围内，请先到「系统设置 → 应用 → 音舱 → 可访问文件」添加授权。",
+    "nasFolderMissing": "该文件夹不存在或已被移动。",
+    "nasFolderFailed": "读取文件夹失败，请稍后重试。",
+    "nasFolderSwitched": "已切换到「{{name}}」，正在重新扫描曲库。",
+    "nasRescanStarted": "正在重新扫描音乐目录...",
+    "nasRescanFinished": "曲库已更新。",
     "importNotSupported": "当前浏览器不支持文件夹导入",
     "insecureHttpDisabled": "远程 HTTP 环境已禁用本地曲库，请使用 HTTPS、localhost 或 Electron 客户端。",
     "resyncFailed": "重新同步文件夹失败，请重试。",

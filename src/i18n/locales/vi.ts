@@ -4328,26 +4328,26 @@ export default {
       }
     },
     "v0_7_29": {
-      "intro": "Chào mừng bạn đến với 0.7.29, Feynman Update—một bản cập nhật lớn. FM cá nhân có tường radio riêng, có kiểu lời bài hát mới tên Metaphor, và tính năng kiểm tra hiệu năng cho biết máy tính này chạy được chất lượng hình ảnh đến mức nào.",
-      "radioWall": {
-        "title": "Tường radio Lattice",
-        "description": "Trong FM cá nhân, Lattice trở thành một vòng thẻ: các bài sắp phát là thẻ dấu hỏi, lật lên khi đến lượt. Hàng đợi thường cũng dùng được qua mục Kiểu tường trong Cài đặt."
+      "intro": "Đây là bản cập nhật của Soundbox: biểu tượng nốt nhạc phẳng, trình cài đặt tự chọn thư mục nhạc, và chữ trong phần cài đặt không còn hiện con trỏ.",
+      "appIcon": {
+        "title": "Biểu tượng mới, khởi động gọn hơn",
+        "description": "Ứng dụng dùng biểu tượng nốt nhạc phẳng, đồng nhất trên màn hình và trong gói cài đặt; khi mở, nốt nhạc nảy vào trong 1,2 giây."
       },
-      "metaphor": {
-        "title": "Kiểu lời bài hát mới: Metaphor",
-        "description": "Những khối mực, chấm halftone và hình vẽ nét vật lý được dàn như một trang báo, cắt cảnh dứt khoát theo nhịp. Chuyển động thông minh thêm hiệu ứng va chạm hủy cặp, và nhạc không lời đổi hình theo từng đoạn."
+      "installer": {
+        "title": "Trình cài đặt: chỉ cần chọn thư mục",
+        "description": "Không phải nhập đường dẫn nhạc nữa. Cấp thư mục nhạc qua tệp có thể truy cập trong bảng điều khiển và tự điền cổng. Cài xong là cấp quyền xong."
       },
-      "perfCheck": {
-        "title": "Kiểm tra hiệu năng và phân tích nhanh hơn",
-        "description": "Dòng đầu tiên của Hoạt họa & Hiệu năng đo tốc độ khung hình khi đang phân tích và gợi ý độ phân giải, khử răng cưa, giới hạn khung hình phù hợp. Tách giọng hát và trống trên Windows nhanh hơn nhiều và không còn làm chậm hình ảnh."
+      "account": {
+        "title": "Tài khoản và tuỳ chọn gỡ cài đặt",
+        "description": "Phần cài đặt đã có mục tài khoản; khi gỡ cài đặt bạn chọn có xoá dữ liệu cục bộ hay không."
       },
-      "shuffleSearch": {
-        "title": "Phát ngẫu nhiên và lịch sử tìm kiếm",
-        "description": "Album, danh sách phát và bài nổi bật của nghệ sĩ có nút phát ngẫu nhiên cạnh Phát tất cả, và mục Phát lại có thêm tùy chọn Trộn theo vòng. Ô tìm kiếm và bảng lệnh liệt kê các từ bạn đã tìm."
+      "localOnly": {
+        "title": "Chỉ dùng thư viện của bạn",
+        "description": "Đã dọn các mục và câu chữ về nguồn nhạc trực tuyến; phát nhạc, lời bài hát và ảnh bìa đều lấy từ thư viện cục bộ. Tên ứng dụng thống nhất là Soundbox."
       },
-      "moreDetails": {
-        "title": "Cải tiến khác",
-        "description": "Cài đặt AI có trang Dịch vụ AI riêng. Cửa sổ điều khiển từ xa có trang cài đặt riêng và hiển thị được hai câu lời. Ở chế độ xuyên nhấp, nút luôn ở trên nằm cạnh ổ khóa. Màu nhấn lấy từ ảnh bìa dễ nhìn hơn. Bài hát bạn tự tải lên Apple Music giờ đã phát được."
+      "polish": {
+        "title": "Sửa lỗi nhỏ",
+        "description": "Trang trợ giúp bỏ một dòng dự án gốc dư thừa, chữ trong cài đặt không còn hiện con trỏ không sửa được, và quét lại sau khi đổi thư mục nhạc đã hoạt động."
       }
     },
     "v0_7_28": {
@@ -4880,6 +4880,23 @@ export default {
     "deleteFolderNote": "Tệp trên ổ đĩa không đổi.",
     "deleteSubfolderMessage": "Xóa “{{folderName}}” và bỏ qua các lần quét sau. Khôi phục ở mục Tất cả. Tệp trên ổ đĩa không đổi.",
     "deleteRootFolderMessage": "Xóa “{{folderName}}” và toàn bộ bài hát khỏi thư viện. Tệp trên ổ đĩa không đổi.",
+    "selectMusicFolder": "Chọn thư mục nhạc",
+    "selectMusicFolderPending": "Đang chuyển…",
+    "nasFolderTitle": "Cài đặt thư mục nhạc",
+    "nasFolderSubtitle": "Chọn thư mục chứa nhạc của bạn. Chỉ có thể duyệt các vị trí đã được cấp quyền.",
+    "nasFolderUse": "Dùng thư mục này",
+    "nasFolderUp": "Lên trên",
+    "nasFolderReload": "Tải lại",
+    "nasFolderRetry": "Thử lại",
+    "nasFolderEmpty": "Không có thư mục con",
+    "nasFolderCurrent": "Hiện tại: {{name}}",
+    "nasSongCount": "{{count}} bài",
+    "nasFolderForbidden": "Thư mục này nằm ngoài phạm vi được phép. Hãy thêm quyền tại Cài đặt hệ thống → Ứng dụng → Soundbox → Tệp được truy cập.",
+    "nasFolderMissing": "Thư mục không còn tồn tại hoặc đã bị di chuyển.",
+    "nasFolderFailed": "Không đọc được thư mục. Vui lòng thử lại.",
+    "nasFolderSwitched": "Đã chuyển sang “{{name}}”. Đang quét lại thư viện.",
+    "nasRescanStarted": "Đang quét lại thư mục nhạc…",
+    "nasRescanFinished": "Thư viện đã được cập nhật.",
     "importNotSupported": "Trình duyệt không hỗ trợ nhập thư mục hoặc tác vụ đã hủy",
     "insecureHttpDisabled": "Thư viện nội bộ bị vô hiệu hóa qua HTTP từ xa. Dùng HTTPS, localhost hoặc ứng dụng Electron.",
     "resyncFailed": "Đồng bộ lại thư mục thất bại. Hãy thử lại.",
