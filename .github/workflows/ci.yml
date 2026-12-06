@@ -6,10 +6,9 @@ name: CI
 # 这个 fork 是纯静态版：没有 Electron、没有 Android、没有 Node 服务端 ——
 # 所以只跑 web 这一条链（typecheck + vitest + 门禁），产物由 deploy-pages.yml 发布到 GitHub Pages。
 #
-# dev 和 main 上也跑一次，唯一目的是把 node_modules 缓存写进 base 分支的 scope。Actions 的缓存
-# 作用域规则是「PR 能读 base 分支的缓存，分支之间互相不可见」，而这个 workflow 原本只在
-# pull_request 触发，于是缓存只会写进各个 PR 自己的 scope 并随 PR 合并作废——每个新分支、
-# 每个 fork PR 的首跑都必然冷启动装依赖。
+# dev 和 main 上的 push 触发已关闭（维护者只在自己需要时手动跑）：每次推送都跑一遍会带来
+# 失败通知邮件，而且这个 fork 的 main 由维护者自己推，靠 PR 门禁就够。缓存因此不再落 base
+# 分支 scope，PR 首跑改为冷启动；需要预热时手动触发本 workflow（workflow_dispatch）。
 
 on:
   pull_request:
@@ -22,10 +21,7 @@ on:
     branches:
       - dev
       - main
-  push:
-    branches:
-      - dev
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
