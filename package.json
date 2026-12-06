@@ -52,7 +52,7 @@
     "test:unit": "vitest run -c vitest.config.ts --retry=2",
     "test:unit:watch": "vitest -c vitest.config.ts",
     "check:versions": "node ci/checkVersionPolicy.ts",
-    "bump:version": "node ci/bumpVersion.ts",
+    "bump:version": "node --experimental-strip-types ci/bumpVersion.ts",
     "check:ui": "node ci/uiPolicy.ts controls",
     "check:size": "node ci/uiPolicy.ts size",
     "check:secrets": "node ci/checkSecrets.ts",
