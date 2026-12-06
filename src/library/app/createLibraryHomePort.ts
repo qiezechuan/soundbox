@@ -7,6 +7,8 @@ import { translateHomeMessage } from '../core/home/homeSources';
 import { importFolder, resyncAllFolders, LOCAL_MUSIC_SCAN_PROGRESS_EVENT } from '../../services/localMusicService';
 import { getLocalLibraryAvailability } from '../../services/localLibraryAvailability';
 import { importLocalPlaylistFile } from '../../services/localPlaylistFileService';
+import { isNasLibraryMode, rescanNasLibrary, switchNasLibraryRoot } from '../../services/nasLibrary';
+import { requestNasFolderPick } from '../../services/nasFolderPicker';
 import { useOnlineProviderAccountStore } from '../../stores/useOnlineProviderAccountStore';
 import { selectProviderPersonalFm, usePersonalFmModeStore } from '../../stores/usePersonalFmModeStore';
 import { isSamePersonalFmSelection, normalizePersonalFmSelection, toPersonalFmRequestOptions } from '../../services/onlineMusic/fmModes';
@@ -36,8 +38,23 @@ export const createLibraryHomePort = (getSurface: () => HomePortSurface): Librar
     let launched: { songs: SongResult[]; providerId: string; station: string | null; selection: PersonalFmSelection | null } | null = null;
     return {
         localAvailability: () => getLocalLibraryAvailability(),
+        isNasLibraryMode: () => isNasLibraryMode(),
+        // 面板模式：应用内选目录 → 切换曲库根（后端清缓存重扫，前端随后轮询把新曲库灌进索引）
+        pickNasMusicFolder: async () => {
+            const picked = await requestNasFolderPick();
+            if (!picked) return null;
+            const result = await switchNasLibraryRoot(picked);
+            return result.rootName;
+        },
+        // 面板模式的「刷新」：后端曲库由它自己重扫，这里触发一次重拉即可（返回 0 让 core 不重复刷新）
         importFolder: async () => (await importFolder()).length,
-        resyncAllFolders: async () => (await resyncAllFolders())?.length ?? 0,
+        resyncAllFolders: async () => {
+            if (isNasLibraryMode()) {
+                await rescanNasLibrary();
+                return 0;
+            }
+            return (await resyncAllFolders())?.length ?? 0;
+        },
         importPlaylistFile: async (file) => {
             const result = await importLocalPlaylistFile(file, getSurface().localSongs);
             return {

@@ -383,11 +383,14 @@ export const localBatchSelectionType = (section: LocalHomeSectionKey): LibraryDi
 export const resolveLocalHomeActions = (snapshot: LibraryHomeActionsSnapshot): LibraryHomeListAction[] => {
     const busy = isHomeImportBusy(snapshot);
     const scanning = Boolean(snapshot.scan?.active) || snapshot.refreshingFolders;
+    // 面板模式没有浏览器文件夹句柄：这两个按钮改走「选音乐目录 / 让后端重扫曲库」
+    const importLabelKey = snapshot.nasMode ? 'localMusic.selectMusicFolder' : 'localMusic.importFolder';
+    const importPendingKey = snapshot.nasMode ? 'localMusic.selectMusicFolderPending' : 'localMusic.importing';
     return [
         {
             id: 'import-folder',
-            labelKey: snapshot.importingFolder ? 'localMusic.importing' : 'localMusic.importFolder',
-            titleKey: 'localMusic.importFolder',
+            labelKey: snapshot.importingFolder ? importPendingKey : importLabelKey,
+            titleKey: importLabelKey,
             pending: snapshot.importingFolder,
             disabled: busy,
         },

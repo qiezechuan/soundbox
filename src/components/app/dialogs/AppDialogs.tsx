@@ -6,6 +6,7 @@ import UnavailableReplacementDialog from '../../modal/UnavailableReplacementDial
 import SettingsModal from '../../modal/SettingsModal';
 import ConfirmDialog from '../../shared/ConfirmDialog';
 import PerfCheckOffer from '../../perfCheck/PerfCheckOffer';
+import NasFolderPickerDialog from './NasFolderPickerDialog';
 import type { AppDialogsModel } from './buildAppDialogsModel';
 import { StatusToast } from './StatusToast';
 import { countRender } from '../../../dev/renderCount';
@@ -38,6 +39,8 @@ const AppDialogs: React.FC<AppDialogsProps> = ({ model }) => {
             {lyricMatchDialog && <LyricMatchDialog {...lyricMatchDialog} />}
             {unavailableReplacementDialog && <UnavailableReplacementDialog {...unavailableReplacementDialog} />}
             {wallpaperEntryConfirmDialog && <ConfirmDialog {...wallpaperEntryConfirmDialog} />}
+            {/* 面板模式：首页「选音乐目录」弹出的目录浏览器（自管开关，不参与 dialogs model） */}
+            {typeof window !== 'undefined' && window.__NAS_MUSIC__ && <NasFolderPickerDialog />}
             {/* The performance check's offer on the first automix / 智能动感 switch-on, and its chosen settings. */}
             <PerfCheckOffer />
             <AnimatePresence>
