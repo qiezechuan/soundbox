@@ -1,0 +1,722 @@
+/* src/components/auth/auth.css
+ * 登录页 / 初始化向导的外观。
+ *
+ * 全部颜色走根节点上的 --sb-* 变量（见 authTheme.ts），因此深浅色只需要换一组变量：
+ *   --sb-bg        背景底色（与播放器同一块黑 / 同一块素白）
+ *   --sb-ink       主墨色（标题、正文）
+ *   --sb-ink-soft  次级墨色（说明、占位）
+ *   --sb-accent    强调色（深色主题是近白、浅色主题是橙）
+ *   --sb-on-accent 强调色上的文字色（由对比度算出）
+ *
+ * 质感的三层：极光底（缓慢漂移的光斑）→ 玻璃卡片（模糊 + 细描边 + 双阴影）→ 微噪点。
+ * 所有动画都受 prefers-reduced-motion 与 <html data-reduce-motion~='uiMicroMotion'> 双重降级。
+ */
+
+.sbauth-root {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    justify-items: center;
+    align-items: center;
+    padding: 32px 20px 20px;
+    overflow: auto;
+    background: var(--sb-bg);
+    color: var(--sb-ink);
+    font-family: 'Inter', var(--font-cjk-sans), sans-serif;
+    -webkit-font-smoothing: antialiased;
+    isolation: isolate;
+}
+
+/* ---------- 极光底 ---------- */
+
+.sbauth-aurora {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.sbauth-aurora span {
+    position: absolute;
+    display: block;
+    border-radius: 50%;
+    filter: blur(72px);
+    opacity: 0.5;
+    will-change: transform;
+}
+
+/* 暖色一颗、冷色一颗、强调色一颗：深色时像台上的三点光，浅色时压到很淡的暖雾。 */
+.sbauth-aurora span:nth-child(1) {
+    width: 46vmax;
+    height: 46vmax;
+    top: -16vmax;
+    left: -10vmax;
+    background: radial-gradient(circle at 30% 30%, #ea580c 0%, rgba(234, 88, 12, 0) 68%);
+    animation: sbauth-drift-a 26s ease-in-out infinite alternate;
+}
+
+.sbauth-aurora span:nth-child(2) {
+    width: 40vmax;
+    height: 40vmax;
+    right: -12vmax;
+    bottom: -14vmax;
+    background: radial-gradient(circle at 60% 40%, #6366f1 0%, rgba(99, 102, 241, 0) 70%);
+    animation: sbauth-drift-b 32s ease-in-out infinite alternate;
+}
+
+.sbauth-aurora span:nth-child(3) {
+    width: 30vmax;
+    height: 30vmax;
+    right: 24%;
+    top: 8%;
+    background: radial-gradient(circle at 50% 50%, var(--sb-accent) 0%, rgba(0, 0, 0, 0) 72%);
+    opacity: 0.16;
+    animation: sbauth-drift-c 38s ease-in-out infinite alternate;
+}
+
+.sbauth-grain {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes sbauth-drift-a {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(6vmax, 4vmax, 0) scale(1.12); }
+}
+
+@keyframes sbauth-drift-b {
+    from { transform: translate3d(0, 0, 0) scale(1.05); }
+    to { transform: translate3d(-5vmax, -3vmax, 0) scale(1); }
+}
+
+@keyframes sbauth-drift-c {
+    from { transform: translate3d(0, 0, 0); opacity: 0.12; }
+    to { transform: translate3d(-3vmax, 3vmax, 0); opacity: 0.2; }
+}
+
+/* ---------- 玻璃卡片 ---------- */
+
+.sbauth-panel {
+    width: min(420px, 100%);
+    padding: 34px 32px 28px;
+    border-radius: 24px;
+    border: 1px solid color-mix(in srgb, var(--sb-ink) 12%, transparent);
+    background: color-mix(in srgb, var(--sb-bg) 72%, transparent);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow:
+        0 24px 64px -24px rgba(0, 0, 0, 0.55),
+        0 2px 6px -2px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 color-mix(in srgb, var(--sb-ink) 8%, transparent);
+    animation: sbauth-panel-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sbauth-panel-in {
+    from { opacity: 0; transform: translateY(14px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---------- 品牌 ---------- */
+
+.sbauth-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+}
+
+.sbauth-mark {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    color: var(--sb-ink);
+    border: 1px solid color-mix(in srgb, var(--sb-ink) 16%, transparent);
+    background:
+        radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--sb-ink) 14%, transparent) 0%, transparent 70%),
+        color-mix(in srgb, var(--sb-bg) 60%, transparent);
+    box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.6);
+}
+
+.sbauth-mark::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 24px;
+    border: 1px solid color-mix(in srgb, var(--sb-accent) 22%, transparent);
+    opacity: 0.7;
+    animation: sbauth-breathe 5.6s ease-in-out infinite;
+}
+
+@keyframes sbauth-breathe {
+    0%, 100% { opacity: 0.35; transform: scale(0.98); }
+    50% { opacity: 0.75; transform: scale(1.02); }
+}
+
+.sbauth-wordmark {
+    margin: 0;
+    font-family: 'Folia Noto Serif SC', var(--font-cjk-serif);
+    font-size: 26px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    line-height: 1.2;
+}
+
+.sbauth-tagline {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    line-height: 1.6;
+    letter-spacing: 0.04em;
+    color: color-mix(in srgb, var(--sb-ink-soft) 88%, transparent);
+}
+
+/* ---------- Tab 切换 ---------- */
+
+.sbauth-tabs {
+    position: relative;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    margin: 26px 0 20px;
+    padding: 4px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--sb-ink) 10%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 5%, transparent);
+}
+
+.sbauth-tab {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: color-mix(in srgb, var(--sb-ink-soft) 92%, transparent);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.sbauth-tab[aria-selected='true'] {
+    color: var(--sb-ink);
+    background: color-mix(in srgb, var(--sb-bg) 78%, transparent);
+    box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 color-mix(in srgb, var(--sb-ink) 10%, transparent);
+}
+
+.sbauth-tab:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+.sbauth-tab:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--sb-accent) 70%, transparent);
+    outline-offset: 2px;
+}
+
+/* ---------- 表单 ---------- */
+
+.sbauth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sbauth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.sbauth-label {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: color-mix(in srgb, var(--sb-ink-soft) 95%, transparent);
+}
+
+.sbauth-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.sbauth-input-wrap > svg {
+    position: absolute;
+    left: 13px;
+    width: 16px;
+    height: 16px;
+    color: color-mix(in srgb, var(--sb-ink-soft) 80%, transparent);
+    pointer-events: none;
+    transition: color 180ms ease;
+}
+
+.sbauth-input {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px 0 38px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--sb-ink) 13%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 4%, transparent);
+    color: var(--sb-ink);
+    font-size: 14px;
+    line-height: 1;
+    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.sbauth-input.sbauth-input--password {
+    padding-right: 46px;
+}
+
+.sbauth-input::placeholder {
+    color: color-mix(in srgb, var(--sb-ink-soft) 62%, transparent);
+}
+
+.sbauth-input:hover {
+    border-color: color-mix(in srgb, var(--sb-ink) 22%, transparent);
+}
+
+.sbauth-input:focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--sb-accent) 62%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 6%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-accent) 16%, transparent);
+}
+
+.sbauth-input-wrap:focus-within > svg {
+    color: color-mix(in srgb, var(--sb-ink) 80%, transparent);
+}
+
+.sbauth-input[aria-invalid='true'] {
+    border-color: color-mix(in srgb, #ef4444 62%, transparent);
+}
+
+.sbauth-eye {
+    position: absolute;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: color-mix(in srgb, var(--sb-ink-soft) 90%, transparent);
+    cursor: pointer;
+    transition: color 160ms ease, background-color 160ms ease;
+}
+
+.sbauth-eye:hover {
+    color: var(--sb-ink);
+    background: color-mix(in srgb, var(--sb-ink) 8%, transparent);
+}
+
+.sbauth-eye:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--sb-accent) 60%, transparent);
+    outline-offset: 1px;
+}
+
+/* ---------- 按钮 ---------- */
+
+.sbauth-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    height: 46px;
+    margin-top: 4px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--sb-accent);
+    color: var(--sb-on-accent);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: transform 140ms ease, filter 180ms ease, box-shadow 180ms ease;
+    box-shadow: 0 14px 30px -18px color-mix(in srgb, var(--sb-accent) 80%, transparent);
+}
+
+.sbauth-submit:hover:not(:disabled) {
+    filter: brightness(1.06);
+    box-shadow: 0 18px 34px -18px color-mix(in srgb, var(--sb-accent) 90%, transparent);
+}
+
+.sbauth-submit:active:not(:disabled) {
+    transform: translateY(1px) scale(0.995);
+}
+
+.sbauth-submit:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--sb-accent) 60%, transparent);
+    outline-offset: 3px;
+}
+
+.sbauth-submit:disabled {
+    cursor: progress;
+    opacity: 0.72;
+}
+
+.sbauth-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--sb-ink) 14%, transparent);
+    background: transparent;
+    color: color-mix(in srgb, var(--sb-ink) 86%, transparent);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.sbauth-ghost:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--sb-ink) 26%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 6%, transparent);
+    color: var(--sb-ink);
+}
+
+.sbauth-ghost:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--sb-accent) 60%, transparent);
+    outline-offset: 2px;
+}
+
+.sbauth-ghost:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.sbauth-spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--sb-on-accent) 34%, transparent);
+    border-top-color: var(--sb-on-accent);
+    animation: sbauth-spin 760ms linear infinite;
+}
+
+@keyframes sbauth-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ---------- 错误 / 提示 ---------- */
+
+.sbauth-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 0;
+    padding: 11px 13px;
+    border-radius: 11px;
+    border: 1px solid color-mix(in srgb, #ef4444 34%, transparent);
+    background: color-mix(in srgb, #ef4444 12%, transparent);
+    color: color-mix(in srgb, #ef4444 82%, var(--sb-ink));
+    font-size: 12.5px;
+    line-height: 1.55;
+    animation: sbauth-shake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.sbauth-alert--calm {
+    border-color: color-mix(in srgb, var(--sb-ink) 14%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 6%, transparent);
+    color: color-mix(in srgb, var(--sb-ink-soft) 96%, transparent);
+    animation: none;
+}
+
+@keyframes sbauth-shake {
+    10%, 90% { transform: translateX(-1px); }
+    30%, 70% { transform: translateX(2px); }
+    50% { transform: translateX(-3px); }
+}
+
+.sbauth-note {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 15px 16px;
+    border-radius: 13px;
+    border: 1px dashed color-mix(in srgb, var(--sb-ink) 18%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 4%, transparent);
+    color: color-mix(in srgb, var(--sb-ink-soft) 96%, transparent);
+    font-size: 12.5px;
+    line-height: 1.65;
+}
+
+.sbauth-note strong {
+    color: var(--sb-ink);
+    font-weight: 600;
+}
+
+.sbauth-note code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--sb-ink) 10%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+}
+
+/* ---------- 卡片脚部 ---------- */
+
+.sbauth-panel-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid color-mix(in srgb, var(--sb-ink) 9%, transparent);
+    font-size: 12px;
+    color: color-mix(in srgb, var(--sb-ink-soft) 90%, transparent);
+}
+
+.sbauth-link {
+    border: 0;
+    padding: 2px 0;
+    background: transparent;
+    color: var(--sb-ink);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 1px solid color-mix(in srgb, var(--sb-ink) 32%, transparent);
+    transition: border-color 160ms ease, opacity 160ms ease;
+}
+
+.sbauth-link:hover {
+    border-color: var(--sb-ink);
+}
+
+.sbauth-link:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--sb-accent) 60%, transparent);
+    outline-offset: 2px;
+    border-radius: 3px;
+}
+
+.sbauth-page-foot {
+    margin-top: 18px;
+    padding-bottom: 4px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: color-mix(in srgb, var(--sb-ink-soft) 70%, transparent);
+    text-align: center;
+}
+
+.sbauth-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---------- 开关行（初始化向导里的「允许访客播放」） ---------- */
+
+.sbauth-option {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    padding: 13px 14px;
+    border-radius: 13px;
+    border: 1px solid color-mix(in srgb, var(--sb-ink) 12%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 4%, transparent);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.sbauth-option:hover {
+    border-color: color-mix(in srgb, var(--sb-ink) 22%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 6%, transparent);
+}
+
+.sbauth-option:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--sb-accent) 60%, transparent);
+    outline-offset: 2px;
+}
+
+.sbauth-option-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.sbauth-option-title {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--sb-ink);
+}
+
+.sbauth-option-desc {
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: color-mix(in srgb, var(--sb-ink-soft) 92%, transparent);
+}
+
+.sbauth-track {
+    position: relative;
+    flex: 0 0 auto;
+    width: 38px;
+    height: 22px;
+    margin-top: 1px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--sb-ink) 18%, transparent);
+    background: color-mix(in srgb, var(--sb-ink) 10%, transparent);
+    transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.sbauth-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--sb-ink) 78%, transparent);
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+}
+
+.sbauth-track[data-on='true'] {
+    border-color: color-mix(in srgb, var(--sb-accent) 72%, transparent);
+    background: color-mix(in srgb, var(--sb-accent) 72%, transparent);
+}
+
+.sbauth-track[data-on='true']::after {
+    transform: translateX(16px);
+    background: var(--sb-on-accent);
+}
+
+/* 初始化向导里的密码强度提示 / 表单脚注 */
+.sbauth-hint {
+    margin: -4px 0 0;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: color-mix(in srgb, var(--sb-ink-soft) 86%, transparent);
+}
+
+.sbauth-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+/* ---------- 窄屏 ---------- */
+
+@media (max-width: 480px) {
+    .sbauth-root {
+        padding: 22px 14px 16px;
+        align-items: start;
+        padding-top: max(48px, 8vh);
+    }
+
+    .sbauth-panel {
+        padding: 26px 20px 22px;
+        border-radius: 20px;
+    }
+
+    .sbauth-wordmark {
+        font-size: 23px;
+    }
+
+    .sbauth-mark {
+        width: 50px;
+        height: 50px;
+        border-radius: 16px;
+    }
+
+    .sbauth-tabs {
+        margin: 22px 0 16px;
+    }
+
+    .sbauth-panel-foot {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+}
+
+/* 低高度横屏（手机横放 / 分屏）：把品牌压紧一点，保证表单不被挤出屏幕。 */
+@media (max-height: 560px) {
+    .sbauth-root {
+        align-items: start;
+    }
+
+    .sbauth-mark {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+    }
+
+    .sbauth-wordmark {
+        font-size: 21px;
+    }
+
+    .sbauth-tagline {
+        display: none;
+    }
+
+    .sbauth-tabs {
+        margin: 16px 0 14px;
+    }
+}
+
+/* ---------- 动效降级 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .sbauth-aurora span,
+    .sbauth-mark::after,
+    .sbauth-panel,
+    .sbauth-alert,
+    .sbauth-spinner {
+        animation: none !important;
+    }
+
+    .sbauth-tab,
+    .sbauth-input,
+    .sbauth-submit,
+    .sbauth-ghost,
+    .sbauth-eye,
+    .sbauth-link,
+    .sbauth-input-wrap > svg {
+        transition-duration: 0.01ms !important;
+    }
+}
+
+:root[data-reduce-motion~='uiMicroMotion'] .sbauth-aurora span,
+:root[data-reduce-motion~='uiMicroMotion'] .sbauth-mark::after,
+:root[data-reduce-motion~='uiMicroMotion'] .sbauth-panel,
+:root[data-reduce-motion~='uiMicroMotion'] .sbauth-alert {
+    animation: none;
+}
+
+:root[data-reduce-motion~='uiMicroMotion'] .sbauth-aurora span:nth-child(3) {
+    opacity: 0.14;
+}

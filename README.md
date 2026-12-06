@@ -87,7 +87,7 @@ bash manifest/test-fpk.sh        # 本地模拟安装：解包 → 启停 → �
 | 参数 | 说明 |
 | --- | --- |
 | `--arch x86\|arm\|all` | 写入 manifest 的架构，默认 `all`；依赖全是纯 JS，一份包两个架构通用 |
-| `--version 0.7.30` | 覆盖 manifest 版本号，默认取 `package.json` |
+| `--version 1.0.0` | 显式确认版本号，必须与 `package.json` 的 `version` 一致；manifest 与界面都取它，不再单独维护 |
 | `--skip-build` | `dist/` 已是最新时跳过 `npm run build` |
 | `--out <path>` | 指定产物路径 |
 | `--keep-stage` | 保留 `.fpk-build/` 现场便于排查 |

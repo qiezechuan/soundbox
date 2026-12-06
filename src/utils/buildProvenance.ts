@@ -4,14 +4,6 @@
 
 export type BuildKind = 'official' | 'self-hosted' | 'unofficial';
 
-/**
- * 版本信息行末尾的固定英文标记（官方构建没有）：用户会把整行复制进 issue，triage 按它识别，所以不随界面语言变化。
- */
-export const BUILD_KIND_TAGS: Readonly<Record<Exclude<BuildKind, 'official'>, string>> = {
-    'self-hosted': 'Self-hosted',
-    unofficial: 'Unofficial build',
-};
-
 export const getBuildKind = (): BuildKind => {
     const kind = typeof __BUILD_KIND__ === 'undefined' ? null : __BUILD_KIND__;
     return kind === 'official' || kind === 'self-hosted' ? kind : 'unofficial';

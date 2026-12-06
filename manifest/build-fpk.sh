@@ -48,9 +48,14 @@ die() { printf '[build-fpk] 失败：%s\n' "$*" >&2; exit 1; }
 cd "$ROOT_DIR"
 
 # --- 版本号 ---------------------------------------------------------------
-if [ -z "$VERSION" ]; then
-    VERSION="$(node -p "require('./package.json').version")"
+# 版本只有一个来源：package.json 的 version。前端构建期用它注入 __APP_VERSION__（见
+# vite.config.ts），FPK manifest 的 version 也取它，所以帮助页里的版本号和飞牛应用中心
+# 里的插件版本永远是同一个数。--version 只能与它一致，用于显式确认而不是覆盖。
+PKG_VERSION="$(node -p "require('./package.json').version")"
+if [ -n "$VERSION" ] && [ "$VERSION" != "$PKG_VERSION" ]; then
+    die "--version ${VERSION} 与 package.json 的 ${PKG_VERSION} 不一致；版本号只在 package.json 里改，manifest 与界面都跟着它走"
 fi
+VERSION="$PKG_VERSION"
 [ -n "$VERSION" ] || die "无法确定版本号"
 log "版本 ${VERSION}，架构 ${ARCH}"
 
@@ -78,7 +83,12 @@ rsync -a \
     --exclude 'CNAME' \
     dist "$APP_DIR/"
 mkdir -p "$APP_DIR/server"
-cp server/nas-server.mjs "$APP_DIR/server/nas-server.mjs"
+# 整个 server/ 都进包：nas-server 会 import ./auth/*.mjs，只挑顶层文件会漏掉鉴权模块。
+rsync -a \
+    --exclude '.DS_Store' \
+    --exclude '._*' \
+    --exclude '*.log' \
+    server "$APP_DIR/"
 
 log "按 package-lock.json 复制运行时依赖（music-metadata 依赖闭包）"
 node "${SCRIPT_DIR}/copy-runtime-deps.mjs" music-metadata "$APP_DIR/node_modules"
@@ -169,7 +179,7 @@ grep -q "^install_dep_apps=nodejs_v24" "${CHECK_TMP}/manifest" || die "manifest 
 APP_CHECK="${STAGE_ROOT}/check-app"
 rm -rf "$APP_CHECK"; mkdir -p "$APP_CHECK"
 tar -xzf "${CHECK_TMP}/app.tgz" -C "$APP_CHECK"
-for required in dist/index.html server/nas-server.mjs package.json node_modules/music-metadata/package.json; do
+for required in dist/index.html server/nas-server.mjs server/auth/service.mjs server/auth/router.mjs package.json node_modules/music-metadata/package.json; do
     [ -e "${APP_CHECK}/${required}" ] || die "app.tgz 缺少 ${required}"
 done
 

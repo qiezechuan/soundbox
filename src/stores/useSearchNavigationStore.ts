@@ -12,6 +12,7 @@ import { omni } from '../services/onlineMusic/omni';
 import { isLocalPlaybackSong, isNavidromePlaybackSong } from '../utils/appPlaybackGuards';
 import { sanitizeSearchHistory, withSearchHistoryQuery, withoutSearchHistoryQuery } from '../utils/searchHistory';
 import { getStoredString, setStoredString } from './storagePrimitives';
+import { isLocalizedHomeTab } from '../library/core/home/homeSources';
 
 const LAST_HOME_VIEW_TAB_KEY = 'last_home_view_tab';
 /** 搜索历史：字符串数组的 JSON，最近的在前。列表的规则（去重、淘汰）在 utils/searchHistory.ts。 */
@@ -109,10 +110,10 @@ export const resolveSearchKind = (sourceTab: SearchSource, kind: SearchKind): Se
 );
 
 export const resolveSearchSource = (tab: HomeViewTab | SearchSource): SearchSource => {
-    if (tab === 'local' || tab === 'navidrome') {
-        return tab;
-    }
-    if (tab !== 'playlist' && tab !== 'albums' && tab !== 'radio' && tab !== 'explore') return tab as OnlineProviderId;
+    // 首页一级页签本地化之后：我的歌单、专辑、推荐、歌手、风格、本地都搜本地曲库。
+    if (isLocalizedHomeTab(tab)) return 'local';
+    if (tab === 'navidrome') return 'navidrome';
+    if (tab !== 'explore') return tab as OnlineProviderId;
     return DEFAULT_ONLINE_PROVIDER_ID;
 };
 
@@ -234,7 +235,8 @@ const getInitialHomeViewTab = (): HomeViewTab => {
         return 'playlist';
     }
     const savedTab = localStorage.getItem(LAST_HOME_VIEW_TAB_KEY);
-    return savedTab === 'playlist' || savedTab === 'local' || savedTab === 'albums' || savedTab === 'navidrome' || savedTab === 'radio' || savedTab === 'explore'
+    return savedTab === 'playlist' || savedTab === 'local' || savedTab === 'albums' || savedTab === 'navidrome'
+        || savedTab === 'radio' || savedTab === 'explore' || savedTab === 'artists' || savedTab === 'genres'
         ? savedTab
         : 'playlist';
 };

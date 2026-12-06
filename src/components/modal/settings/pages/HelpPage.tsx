@@ -1,42 +1,42 @@
 import React from 'react';
-import { ChevronRight, ExternalLink, Lightbulb, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { ChevronRight, ExternalLink, Lightbulb, Sparkles, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { openPonderNavigation } from '../../../../services/ponder/pagePonderTarget';
-import { BUILD_KIND_TAGS, getBuildKind } from '../../../../utils/buildProvenance';
+import { getBuildKind } from '../../../../utils/buildProvenance';
 import { PRIMARY_MODIFIER_LABEL } from '../../../../utils/platform';
-import { JoinCommunityButton } from '../../../shared/JoinCommunityButton';
-import { QQ_COMMUNITY_GROUP_NUMBER } from '../../../shared/qqCommunity';
 import { HELP_TAB_PLAYER_CONTROLS, HELP_TAB_PRIMARY_SHORTCUTS } from '../../userGuideContent';
-import { Button, CopyButton, CopyValue, Group, Keys, Row, type SettingsGroupDef } from '../kit';
+import { Button, CopyButton, Group, Keys, Link, Row, type SettingsGroupDef } from '../kit';
 import { openOutsideLink } from '../../../../utils/system/outsideLink';
 import { FoundUpdateRow } from './FoundUpdateRow';
 import { ChinaDrivesRow } from './ChinaDrivesRow';
-import { iconLabel } from './iconLabel';
 
 // src/components/modal/settings/pages/HelpPage.tsx
 // The 帮助 page, reached from the foot of the side list: two entry cards (the release notes, the
-// Ponder tutorials), the keyboard shortcuts and the player's keys side by side, where to get help
-// (the help dialog, the Discord server, the QQ group), and the version with a found update and the
-// project link. A build that is not this repository's own says so under its version. It is not a settings category, so it
+// Ponder tutorials), the keyboard shortcuts and the player's keys side by side, and the version
+// with a found update and the project link. A build that is not this repository's own says so under
+// its version. It is not a settings category, so it
 // is not in pages/index.ts and the search does not list it; the settings window mounts it itself
 // and hands it the two dialogs it opens.
 
 // 社区仓库（folia-ce/folia-web）：本站 folia-ce.cn 的部署来源；同步上游时别让链接被带回上游原版。
-const REPOSITORY_URL = 'https://github.com/folia-ce/folia-web';
-const REPOSITORY_NAME = 'folia-ce/folia-web';
+const REPOSITORY_URL = 'https://github.com/qiezechuan/soundbox';
+const REPOSITORY_NAME = 'qiezechuan/soundbox';
+// 「问题反馈」按钮跳这个仓库的 issue 页：版本行整行可复制，用户把它和复现步骤一起贴过去。
+const ISSUES_URL = `${REPOSITORY_URL}/issues`;
+// 界面与播放器来自上游 Folia Web（AGPL-3.0），帮助页留一个能看见上游的入口。
+const UPSTREAM_URL = 'https://github.com/folia-ce/folia-web';
+// 歌词数据来自这两个公开库，两个地址与设置里「歌词来源」页脚注的是同一对。
+const AMLL_TTML_DB_URL = 'https://github.com/amll-dev/amll-ttml-db';
+const LRCLIB_URL = 'https://lrclib.net';
 const BUILD_KIND = getBuildKind();
-const VERSION_INFO = (__DOCKER_STACK_VERSION__
-    ? `${__APP_VERSION_LABEL__} v${__APP_VERSION__} · Stack ${__DOCKER_STACK_VERSION__} · ${__COMMIT_HASH__}`
-    : `${__APP_VERSION_LABEL__} v${__APP_VERSION__} - ${__GIT_BRANCH__} - ${__COMMIT_HASH__}`)
-    // Self-hosted and unofficial builds always carry a tag, in English, so a line pasted into an
-    // issue says where the build came from.
-    + (BUILD_KIND === 'official' ? '' : ` · ${BUILD_KIND_TAGS[BUILD_KIND]}`);
+// 版本行只报版本号。这个号和 FPK manifest 的 version 是同一个来源（package.json，见
+// manifest/build-fpk.sh）：飞牛应用中心里看到的插件版本，和这里看到的必须是同一个数，
+// 否则用户报问题时报的号对不上。commit 与分支不进这一行，诊断报告里另有。
+const VERSION_INFO = `${__APP_VERSION_LABEL__} v${__APP_VERSION__}`
+    + (__DOCKER_STACK_VERSION__ ? ` · Stack ${__DOCKER_STACK_VERSION__}` : '');
 
 const SHORTCUTS: SettingsGroupDef = { id: 'helpShortcuts', titleKey: 'help.keyboardShortcuts' };
 const PLAYER_KEYS: SettingsGroupDef = { id: 'helpPlayerControls', titleKey: 'help.playerControls' };
-// 只留这一行群号：原来那一整组（文档 / Discord / 配置 AI 的入口）随 AI 功能一起去掉了，
-// 标题借用「遇到问题？」—— 这一行现在就是「找不到答案时去哪问」。
-const SUPPORT: SettingsGroupDef = { id: 'helpSupport', titleKey: 'aiHelp.title' };
 const ABOUT: SettingsGroupDef = { id: 'helpAbout', titleKey: 'help.version' };
 
 /** Two columns that become one where a column would be narrower than 280px. */
@@ -147,19 +147,6 @@ const HelpPage: React.FC<HelpPageProps> = ({ onOpenReleaseNotes, onProjectLabelC
                 </div>
             </div>
 
-            <Group def={SUPPORT} bare>
-                {/* A QQ group has no link that opens it: the row gives its number to copy. */}
-                <Row label={iconLabel(Users, t('help.communityQq'))}>
-                    <CopyValue value={QQ_COMMUNITY_GROUP_NUMBER} />
-                </Row>
-            </Group>
-
-            {/* 加入群聊的弹窗入口：沿用「加入社区」那颗胶囊，点开向上弹出菜单，
-                菜单里是 QQ 自助交流群，点它复制群号（QQ 群没有能直接打开的入群链接）。 */}
-            <div className="mt-2 flex justify-center">
-                <JoinCommunityButton />
-            </div>
-
             <Group def={ABOUT} bare>
                 <Row label={t('help.version')}>
                     {/* One piece of the row: a version too long for its line breaks inside itself and keeps the button beside it. */}
@@ -195,6 +182,33 @@ const HelpPage: React.FC<HelpPageProps> = ({ onOpenReleaseNotes, onProjectLabelC
                         <ExternalLink size={12} />
                     </Button>
                 </Row>
+                {/*
+                 * 「问题反馈」：项目行的下一行。版本行可以整行复制，这一行的副行直接点名
+                 * 「附上插件版本和复现步骤」，用户点进去贴的就是这两个。
+                 */}
+                <Row label={t('help.issueFeedback')}>
+                    <Button onClick={() => openOutsideLink(ISSUES_URL)}>
+                        GitHub Issues
+                        <ExternalLink size={12} />
+                    </Button>
+                </Row>
+                <Row sub notice={t('help.issueFeedbackNotice')} />
+                {/* 上游项目：界面与播放器来自 Folia Web，协议 AGPL-3.0，留一颗「查看上游」。 */}
+                <Row label={t('help.openSourceProject')}>
+                    <Button onClick={() => openOutsideLink(UPSTREAM_URL)}>
+                        {t('help.viewUpstream')}
+                        <ExternalLink size={12} />
+                    </Button>
+                </Row>
+                <Row sub notice={t('help.upstreamNotice')} />
+                {/* 歌词数据的署名：两行 —— 去哪看（两个仓库），和它们各自的协议、以及歌词版权归谁。 */}
+                <Row label={t('help.lyricDataSources')}>
+                    <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs leading-[18px] text-[color:var(--st-t1)]">
+                        <Link href={AMLL_TTML_DB_URL}>AMLL TTML DB</Link>
+                        <Link href={LRCLIB_URL}>LRCLIB</Link>
+                    </span>
+                </Row>
+                <Row sub notice={t('help.lyricDataCreditNotice')} />
             </Group>
         </>
     );

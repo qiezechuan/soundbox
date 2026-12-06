@@ -39,6 +39,8 @@ export type HomeLayoutSettingsState = {
     showHomeTabPlaylist: boolean;
     showHomeTabRadio: boolean;
     showHomeTabAlbums: boolean;
+    showHomeTabArtists: boolean;
+    showHomeTabGenres: boolean;
     showHomeTabLocal: boolean;
     /** Shown only where the active platform has an explore page; this hides it there too. */
     showHomeTabExplore: boolean;
@@ -46,6 +48,8 @@ export type HomeLayoutSettingsState = {
     handleToggleHomeTabPlaylist: (show: boolean) => void;
     handleToggleHomeTabRadio: (show: boolean) => void;
     handleToggleHomeTabAlbums: (show: boolean) => void;
+    handleToggleHomeTabArtists: (show: boolean) => void;
+    handleToggleHomeTabGenres: (show: boolean) => void;
     handleToggleHomeTabLocal: (show: boolean) => void;
     handleToggleHomeTabExplore: (show: boolean) => void;
 };
@@ -70,6 +74,8 @@ export const useHomeLayoutSettingsStore = create<HomeLayoutSettingsState>((set, 
     showHomeTabPlaylist: getStoredBoolean('show_home_tab_playlist', true),
     showHomeTabRadio: getStoredBoolean('show_home_tab_radio', true),
     showHomeTabAlbums: getStoredBoolean('show_home_tab_albums', true),
+    showHomeTabArtists: getStoredBoolean('show_home_tab_artists', true),
+    showHomeTabGenres: getStoredBoolean('show_home_tab_genres', true),
     showHomeTabLocal: getStoredBoolean('show_home_tab_local', true),
     showHomeTabExplore: getStoredBoolean('show_home_tab_explore', true),
     handleSetHomeLayoutStyle: () => {
@@ -94,6 +100,14 @@ export const useHomeLayoutSettingsStore = create<HomeLayoutSettingsState>((set, 
         set({ showHomeTabAlbums: show });
         if (typeof window !== 'undefined') localStorage.setItem('show_home_tab_albums', show.toString());
     },
+    handleToggleHomeTabArtists: (show) => {
+        set({ showHomeTabArtists: show });
+        if (typeof window !== 'undefined') localStorage.setItem('show_home_tab_artists', show.toString());
+    },
+    handleToggleHomeTabGenres: (show) => {
+        set({ showHomeTabGenres: show });
+        if (typeof window !== 'undefined') localStorage.setItem('show_home_tab_genres', show.toString());
+    },
     handleToggleHomeTabLocal: (show) => {
         set({ showHomeTabLocal: show });
         if (typeof window !== 'undefined') localStorage.setItem('show_home_tab_local', show.toString());
@@ -117,12 +131,16 @@ export const selectHomeLayoutSettingsSnapshot = (state: HomeLayoutSettingsState)
     showHomeTabPlaylist: state.showHomeTabPlaylist,
     showHomeTabRadio: state.showHomeTabRadio,
     showHomeTabAlbums: state.showHomeTabAlbums,
+    showHomeTabArtists: state.showHomeTabArtists,
+    showHomeTabGenres: state.showHomeTabGenres,
     showHomeTabLocal: state.showHomeTabLocal,
     showHomeTabExplore: state.showHomeTabExplore,
     handleSetHomeLayoutStyle: state.handleSetHomeLayoutStyle,
     handleToggleHomeTabPlaylist: state.handleToggleHomeTabPlaylist,
     handleToggleHomeTabRadio: state.handleToggleHomeTabRadio,
     handleToggleHomeTabAlbums: state.handleToggleHomeTabAlbums,
+    handleToggleHomeTabArtists: state.handleToggleHomeTabArtists,
+    handleToggleHomeTabGenres: state.handleToggleHomeTabGenres,
     handleToggleHomeTabLocal: state.handleToggleHomeTabLocal,
     handleToggleHomeTabExplore: state.handleToggleHomeTabExplore,
 });

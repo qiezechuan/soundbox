@@ -162,6 +162,9 @@ do_start() {
     FOLIA_DIST="${PKG_APPDEST}/dist" \
     FOLIA_CACHE_DIR="${PKG_VAR}/cache" \
     NAS_MUSIC_ROOT="$music_root" \
+    TRIM_APPDEST="$PKG_APPDEST" \
+    TRIM_PKGVAR="$PKG_VAR" \
+    SOUNDBOX_GATEWAY_PREFIX="/app/soundbox" \
     nohup "$node_bin" server/nas-server.mjs >> "$LOG_FILE" 2>&1 &
 
     echo $! > "$PID_FILE"

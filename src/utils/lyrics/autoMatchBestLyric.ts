@@ -2,6 +2,7 @@ import { LyricData, LyricProviderSource, SongResult } from '../../types';
 import { getOnlineMusicProvider } from '../../services/onlineMusic/providerRegistry';
 import type { OnlineProviderId, ProviderLyricSearchAlias, ProviderLyricsResult } from '../../types/onlineMusic';
 import { fetchAmllDbLyrics, getAmllDbMusicIds } from './providers/amllDbProvider';
+import { findLrclibLyricsBySignature } from './providers/lrclibProvider';
 import { applyChorusRangesByTime } from './chorusEffects';
 import type { ChorusRange } from './chorusEffects';
 import { normalizeLyricMatchDurationMs } from './duration';
@@ -418,14 +419,100 @@ async function matchUnderArtist(
         return null;
     };
 
-    // AMLL DB is the one source that is not a platform: it has no songs of its own to search,
-    // and a step of its own here. Another source that is not a platform has none yet and is
-    // passed over.
+    // LRCLIB 收录的是「这一条录音」：曲名、歌手、专辑和时长都对上才给，一次只给一条，
+    // 响应比搜索小得多（实测一条 2-6 秒，一次搜索 3-30 秒不等）。这首歌的完整信息在手时
+    // 先问它，省掉那一整批搜索；这条路的歌词照样按逐词、逐行的规矩参与选源。
+    const tryLrclibSignature = async (): Promise<AutoMatchBestLyricMatch | AutoMatchBestLyricPureMusic | null> => {
+        if (!isLyricMatchSourceOffered('lrclib')) return null;
+
+        const signature = await withTimeout(
+            findLrclibLyricsBySignature({
+                track_name: title,
+                artist_name: artist,
+                album_name: options.album,
+                duration: normalizedDurationMs > 0
+                    ? Math.round(normalizedDurationMs / 100) / 10
+                    : undefined,
+            }),
+            PROVIDER_LYRIC_TIMEOUT_MS * 2,
+            `lrclib signature lookup for "${searchQuery}"`,
+            { lyrics: null, isPureMusic: false, id: null },
+        );
+        if (signature.id === null) return null;
+
+        const song: SongResult = {
+            id: signature.id,
+            name: title,
+            artists: artist ? [{ id: 0, name: artist }] : [],
+            album: { id: 0, name: options.album || '' },
+            durationMs: normalizedDurationMs,
+        };
+        if (signature.isPureMusic) {
+            console.log(`[autoMatchBestLyric] LRCLIB entry ${signature.id} is pure music. Skipping alternative lyric sources.`);
+            return { isPureMusic: true, source: 'lrclib', id: signature.id };
+        }
+        if (!hasRenderableLyrics(signature.lyrics)) {
+            console.log(`[autoMatchBestLyric] LRCLIB entry ${signature.id} returned no renderable lyrics.`);
+            return null;
+        }
+
+        const match: AutoMatchBestLyricMatch = {
+            lyrics: signature.lyrics,
+            source: 'lrclib',
+            id: signature.id,
+            song,
+        };
+        if (signature.lyrics.isWordByWord) {
+            console.log(`[autoMatchBestLyric] Found accepted lrclib word-by-word lyric match from entry ${signature.id}!`);
+            return match;
+        }
+        lineByLineFallback ??= match;
+        console.log(`[autoMatchBestLyric] Keeping lrclib entry ${signature.id} line-by-line lyrics as fallback while checking for word-by-word lyrics.`);
+        return null;
+    };
+
+    // LRCLIB keeps no catalogue of its own either: it is searched by the song's own words and its
+    // entries are fetched by LRCLIB's ids. It gives no translations, so its lyric is kept as it is;
+    // word-level wording ends the pick, line-level wording is only the fallback.
+    const tryLrclib = async (): Promise<AutoMatchBestLyricResult> => {
+        if (lineByLineFallback) return null;
+
+        const signatureResult = await tryLrclibSignature();
+        if (signatureResult) return signatureResult;
+
+        const song = await getBestCandidate('lrclib');
+        if (!song) return null;
+
+        const processed = await getProcessed('lrclib', song);
+        if (!processed || !hasRenderableLyrics(processed.lyrics)) {
+            console.log('[autoMatchBestLyric] LRCLIB return no renderable lyrics for the best candidate.');
+            return null;
+        }
+
+        const match: AutoMatchBestLyricMatch = {
+            lyrics: processed.lyrics,
+            source: 'lrclib',
+            id: song.id,
+            song,
+        };
+        if (processed.lyrics.isWordByWord) {
+            console.log('[autoMatchBestLyric] Found accepted lrclib word-by-word lyric match!');
+            return match;
+        }
+        lineByLineFallback ??= match;
+        console.log('[autoMatchBestLyric] Keeping lrclib line-by-line lyrics as fallback while checking for word-by-word lyrics.');
+        return null;
+    };
+
+    // A source that is not a platform has no songs of its own to search, so each has a step of its
+    // own here. Another source that is not a platform has none yet and is passed over.
     const trySource = async (source: LyricProviderSource): Promise<AutoMatchBestLyricResult> => {
         try {
             return getLyricSource(source).platform
                 ? await tryPlatformSource(source)
-                : source === 'amll' ? await tryAmllDb() : null;
+                : source === 'amll' ? await tryAmllDb()
+                    : source === 'lrclib' ? await tryLrclib()
+                        : null;
         } catch (error) {
             console.error(`[autoMatchBestLyric] ${source} search/fetch failed:`, error);
             return null;

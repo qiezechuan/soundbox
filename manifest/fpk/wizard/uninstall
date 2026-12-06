@@ -1,1 +1,42 @@
-[]
+[
+    {
+        "stepTitle": "卸载 音舱",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "即将卸载 <b>音舱</b>。请选择如何处理应用数据：<br>曲库扫描结果、缩略图缓存和播放统计都在应用数据里；你 NAS 上的音乐文件本身不受影响。"
+            }
+        ]
+    },
+    {
+        "stepTitle": "应用数据",
+        "items": [
+            {
+                "type": "radio",
+                "field": "wizard_data_action",
+                "label": "卸载时如何处理应用数据",
+                "initValue": "keep",
+                "options": [
+                    {
+                        "label": "仅卸载，保留数据在原存储空间",
+                        "value": "keep"
+                    },
+                    {
+                        "label": "删除应用数据（缩略图和数据库等，不可恢复）",
+                        "value": "delete"
+                    }
+                ],
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "请选择卸载时如何处理应用数据"
+                    }
+                ]
+            },
+            {
+                "type": "tips",
+                "helpText": "选择<b>删除应用数据</b>后，曲库索引、缩略图缓存、播放统计与端口配置将被永久删除，重新安装需要从头扫描曲库。"
+            }
+        ]
+    }
+]

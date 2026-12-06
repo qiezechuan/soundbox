@@ -29,7 +29,8 @@ import { useLibraryHomeOnline } from '../../../core/home/online/useLibraryHomeOn
 import { useLibraryHomeActions } from '../../../core/home/useLibraryHomeActions';
 import { useLibraryHomeDirectory } from '../../../core/home/useLibraryHomeDirectory';
 import { useLibraryHomeListRegistration, useLibraryHomeTabsRegistration } from '../../../core/home/useLibraryHomeSurfaceRegistration';
-import { cycleIndex } from '../../../core/home/homeSources';
+import { cycleIndex, isLocalizedHomeTab } from '../../../core/home/homeSources';
+import { HOME_TAB_OF_LOCAL_SECTION, localHomeRowOfTab, localHomeSectionOfRow, type LocalHomeRow } from '../../../core/home/localHomeModel';
 import HomeSearchHistory from './HomeSearchHistory';
 import { useUpdateIndicator } from '../../../../hooks/useUpdateIndicator';
 
@@ -52,7 +53,7 @@ interface Grid3DProps {
     localPlaylists: LocalPlaylist[];
     onRefreshLocalSongs: () => Promise<void> | void;
     localMusicState: {
-        activeRow: 0 | 1 | 2 | 3;
+        activeRow: LocalHomeRow;
         selectedGroup: LocalLibraryGroup | null;
         detailStack: LocalLibraryGroup[];
         detailOriginView: 'home' | 'player' | null;
@@ -62,7 +63,7 @@ interface Grid3DProps {
         focusedPlaylistIndex: number;
     };
     setLocalMusicState: React.Dispatch<React.SetStateAction<{
-        activeRow: 0 | 1 | 2 | 3;
+        activeRow: LocalHomeRow;
         selectedGroup: LocalLibraryGroup | null;
         detailStack: LocalLibraryGroup[];
         detailOriginView: 'home' | 'player' | null;
@@ -163,6 +164,8 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
         navidromeEnabled,
     });
     const { tab: homeViewTab, setTab: setHomeViewTab, isOnlineTab, online, tabs: homeTabs } = homeSources;
+    // 本地化页签直接定位到各自的 section（我的歌单 0、专辑 1、推荐 2、歌手 3、风格 4、本地 5）。
+    const activeLocalRow = localHomeRowOfTab(homeViewTab) ?? localMusicState.activeRow;
     const activeProviderId = online.providerId;
     const activeProviderLabel = online.providerLabel;
     const activeUser = online.user;
@@ -202,6 +205,13 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
     useEffect(() => {
         setFocusedIndex(0);
     }, [homeViewTab]);
+
+    // 切到本地化页签时把本地导航状态带过去：本地视图、目录会话与批量范围都读 activeRow。
+    useEffect(() => {
+        const row = localHomeRowOfTab(homeViewTab);
+        if (row === null) return;
+        setLocalMusicState(prev => (prev.activeRow === row ? prev : { ...prev, activeRow: row }));
+    }, [homeViewTab, setLocalMusicState]);
 
     useEffect(() => {
         setFocusedIndex(0);
@@ -494,7 +504,7 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                             <input
                                 ref={searchInputRef}
                                 type="text"
-                                placeholder={homeViewTab === 'local' ? t('home.searchLocal') : homeViewTab === 'navidrome' ? t('home.searchNavidrome') : t('home.searchDatabase')}
+                                placeholder={isLocalizedHomeTab(homeViewTab) ? t('home.searchLocal') : homeViewTab === 'navidrome' ? t('home.searchNavidrome') : t('home.searchDatabase')}
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
                                 onFocus={() => setIsSearchHistoryOpen(true)}
@@ -579,14 +589,18 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                         directoryKey={directoryKey}
                         declaredHomeActions={declaredActions}
                     />
-                ) : homeViewTab === 'local' ? (
+                ) : isLocalizedHomeTab(homeViewTab) ? (
                     <div className="w-full h-full flex-1">
                         <LocalGrid3DView
                             localSongs={localSongs}
                             localPlaylists={localPlaylists}
                             localLibraryCatalog={localLibraryCatalog}
-                            activeRow={localMusicState.activeRow}
-                            setActiveRow={(row) => setLocalMusicState(prev => ({ ...prev, activeRow: row }))}
+                            activeRow={activeLocalRow}
+                            setActiveRow={(row) => {
+                                setLocalMusicState(prev => ({ ...prev, activeRow: row }));
+                                // 在本地页里切 section，一级页签跟着走（我的歌单 / 专辑 / 推荐 / 歌手 / 风格 / 本地）。
+                                setHomeViewTab(HOME_TAB_OF_LOCAL_SECTION[localHomeSectionOfRow(row).key]);
+                            }}
                             focusedFolderIndex={localMusicState.focusedFolderIndex}
                             setFocusedFolderIndex={(index) => setLocalMusicState(prev => ({ ...prev, focusedFolderIndex: index }))}
                             focusedAlbumIndex={localMusicState.focusedAlbumIndex}

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useOnlineProviderAccountStore } from '../stores/useOnlineProviderAccountStore';
 import type { LyricProviderSource } from '../types';
-import { LYRIC_SOURCES } from '../utils/lyrics/lyricSources';
+import { LYRIC_SOURCES, isLyricSourceUnserved } from '../utils/lyrics/lyricSources';
 import { omni } from '../services/onlineMusic/omni';
 
 // src/hooks/useLyricMatchSources.ts
@@ -15,7 +15,8 @@ export const useLyricMatchSources = (): LyricProviderSource[] => {
     return useMemo(() => {
         const ready = signedIn.split(',');
         const available = configured.split(',');
-        return LYRIC_SOURCES.filter(source => (!source.needsAccount || ready.includes(source.id))
+        return LYRIC_SOURCES.filter(source => !isLyricSourceUnserved(source.id)
+            && (!source.needsAccount || ready.includes(source.id))
             && (!source.needsConfiguredProvider || available.includes(source.id))).map(source => source.id);
     }, [signedIn, configured]);
 };

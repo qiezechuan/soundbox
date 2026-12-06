@@ -42,6 +42,9 @@ interface LyricSourceEntry {
 const ENTRIES = [
     { id: 'netease', labelKey: 'lyricProvider.netease', platform: true, localMetadataIdentity: true },
     { id: 'amll', labelKey: 'lyricProvider.amll', platform: false },
+    // LRCLIB is a public lyrics library rather than a platform's catalogue: it keeps its own
+    // entries and is reached through lrclibProvider.ts, not through a platform provider.
+    { id: 'lrclib', labelKey: 'lyricProvider.lrclib', platform: false },
     { id: 'qq', labelKey: 'lyricProvider.qq', platform: true, localMetadataIdentity: true },
     { id: 'kugou', labelKey: 'lyricProvider.kugou', platform: true, localMetadataIdentity: true },
     { id: 'qishui', labelKey: 'lyricProvider.qishui', platform: true, localMetadataIdentity: true, needsConfiguredProvider: true },
@@ -53,6 +56,16 @@ const ENTRIES = [
 
 export type LyricProviderSource = (typeof ENTRIES)[number]['id'];
 export type PlatformLyricSource = Extract<(typeof ENTRIES)[number], { platform: true }>['id'];
+
+// soundbox: the online layer is gone, so a platform's own lyric service has nothing to answer with.
+// Only AMLL DB is reached (through its own API). A platform named here keeps its entry — stored
+// settings still name it, and a song's lyric choice is stored as text — but it is never offered:
+// a tab that can only ever come back empty.
+export const UNSERVED_LYRIC_SOURCES: readonly LyricProviderSource[] = ['netease', 'qq', 'kugou'];
+
+export const isLyricSourceUnserved = (id: LyricProviderSource): boolean => (
+    UNSERVED_LYRIC_SOURCES.includes(id)
+);
 
 export interface LyricSource extends LyricSourceEntry {
     id: LyricProviderSource;

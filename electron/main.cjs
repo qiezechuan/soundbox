@@ -3711,9 +3711,9 @@ function setupFileSystemAccessPermissionHandlers() {
   });
 }
 
-// 只剩 AMLL TTML DB 一个远端：在线音源（QQ / 酷狗 / 网易云）的代理目标已全部移除。
+// 只剩 AMLL TTML DB 和 LRCLIB 两个公开歌词源：在线音源（QQ / 酷狗 / 网易云）的代理目标已全部移除。
 function isAllowedLyricProxyHost(hostname) {
-  return hostname === 'api.amll.dev';
+  return hostname === 'api.amll.dev' || isLrclibHost(hostname);
 }
 
 // AMLL TTML DB 官方 API（#515）。UA 由渲染进程按构建信息拼好放在请求头里，这里原样转发。
@@ -3723,10 +3723,21 @@ function isAmllDbHost(hostname) {
   return hostname === 'api.amll.dev';
 }
 
+// LRCLIB 公共歌词库超时：比渲染进程侧的等待宽一些，让渲染进程侧先放弃。
+// 搜索一次要回整批条目（每条都带歌词正文，常见两百多 KB），比按条目取词慢得多：
+// 实测取词 2-6 秒，搜索 3-30 秒不等，所以两条路各给各的等待。
+const LRCLIB_SEARCH_TIMEOUT_MS = 20000;
+const LRCLIB_LYRICS_TIMEOUT_MS = 15000;
+
+function isLrclibHost(hostname) {
+  return hostname === 'lrclib.net' || hostname === 'www.lrclib.net';
+}
+
 async function proxyLyricRequest(targetUrlStr, init = {}) {
   const targetUrl = new URL(targetUrlStr);
   const hostname = targetUrl.hostname;
   const isAmllDbRequest = isAmllDbHost(hostname);
+  const isLrclibRequest = isLrclibHost(hostname);
 
   if (!isAllowedLyricProxyHost(hostname)) {
     throw new Error(`Forbidden lyric proxy host: ${hostname}`);
@@ -3734,6 +3745,9 @@ async function proxyLyricRequest(targetUrlStr, init = {}) {
 
   if (isAmllDbRequest) {
     console.log(`[AMLL Proxy] ${typeof init?.method === 'string' ? init.method : 'GET'} ${targetUrl.toString()}`);
+  }
+  if (isLrclibRequest) {
+    console.log(`[LRCLIB Proxy] ${typeof init?.method === 'string' ? init.method : 'GET'} ${targetUrl.toString()}`);
   }
 
   const headers = new Headers(init?.headers || {});
@@ -3743,15 +3757,23 @@ async function proxyLyricRequest(targetUrlStr, init = {}) {
   headers.delete('origin');
   headers.delete('referer');
 
+  const lrclibTimeoutMs = targetUrl.pathname.startsWith('/api/search')
+    ? LRCLIB_SEARCH_TIMEOUT_MS
+    : LRCLIB_LYRICS_TIMEOUT_MS;
+  const timeoutMs = isAmllDbRequest ? AMLL_API_TIMEOUT_MS : isLrclibRequest ? lrclibTimeoutMs : 0;
+
   const response = await fetch(targetUrl.toString(), {
     method: typeof init?.method === 'string' ? init.method : 'GET',
     headers,
     body: init?.body,
-    ...(isAmllDbRequest ? { signal: AbortSignal.timeout(AMLL_API_TIMEOUT_MS) } : {}),
+    ...(timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
   });
 
   if (isAmllDbRequest) {
     console.log(`[AMLL Proxy] Response ${response.status} ${targetUrl.toString()}`);
+  }
+  if (isLrclibRequest) {
+    console.log(`[LRCLIB Proxy] Response ${response.status} ${targetUrl.toString()}`);
   }
 
   const normalizedHeaders = {};

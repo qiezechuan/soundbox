@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { LyricProviderSource, SongResult } from '../../../types';
 import { useLyricMatchSources } from '../../../hooks/useLyricMatchSources';
 import { searchLyricsByMatchSource, type LyricMatchSearchTarget } from '../../../utils/lyrics/lyricMatchSources';
-import { LYRIC_SOURCES } from '../../../utils/lyrics/lyricSources';
 import type { LyricMatchSource } from '../../../utils/lyrics/matchResult';
 import { buildLyricSearchQuery } from '../../../utils/lyrics/searchQuery';
 
@@ -29,7 +28,7 @@ export interface LyricMatchSearchOptions {
 // source that is left.
 const useLyricMatchSourceChoice = (): [LyricProviderSource, (source: LyricProviderSource) => void, LyricProviderSource[]] => {
     const offered = useLyricMatchSources();
-    const [chosen, setChosen] = useState<LyricProviderSource>(LYRIC_SOURCES[0].id);
+    const [chosen, setChosen] = useState<LyricProviderSource>(() => offered[0]);
     return [offered.includes(chosen) ? chosen : offered[0], setChosen, offered];
 };
 

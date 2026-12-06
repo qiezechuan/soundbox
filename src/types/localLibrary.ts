@@ -23,7 +23,9 @@ export type LocalSongTitleOrigin = 'import' | 'auto-match' | 'manual-match';
 // Every lyric source that is a platform: a lyric matched from one brings that platform's metadata
 // along. The metadata dialog searches NetEase, QQ and KuGou only; `spotify` comes only with lyrics
 // matched from Spotify.
-export type LocalSongMetadataSource = PlatformLyricSource;
+// `lrclib` is not a platform: it keeps lyrics only, so a match from it never becomes a local
+// song's metadata source (see sourceProvidesSongMetadata); it is named here for the match windows.
+export type LocalSongMetadataSource = PlatformLyricSource | 'lrclib';
 
 export interface LocalSongImportedMetadata {
   title: string;

@@ -100,21 +100,21 @@ describe('home tabs', () => {
     const online = source();
     const supported = { supported: true, reason: null } as const;
 
-    it('lists playlist, radio, albums, local and navidrome in that order', () => {
+    it('lists the localised tabs in home order and navidrome last', () => {
         const tabs = resolveHomeTabs({
-            visibility: { playlist: true, radio: true, explore: false, albums: true, local: true },
+            visibility: { playlist: true, radio: true, explore: false, albums: true, artists: true, genres: true, local: true },
             navidromeEnabled: true,
             online,
             localAvailability: supported,
         });
-        expect(tabs.map(tab => tab.key)).toEqual(['playlist', 'radio', 'albums', 'local', 'navidrome']);
+        expect(tabs.map(tab => tab.key)).toEqual(['playlist', 'albums', 'radio', 'artists', 'genres', 'local', 'navidrome']);
         expect(tabs.every(tab => !tab.disabledReason)).toBe(true);
-        expect(translateHomeTabs(tabs, t).map(tab => tab.label)).toEqual(['home.playlists', 'home.radioTab', 'home.albums', 'localMusic.folder', 'navidrome.title']);
+        expect(translateHomeTabs(tabs, t).map(tab => tab.label)).toEqual(['localMusic.myPlaylists', 'localMusic.albums', 'localMusic.recommended', 'localMusic.artists', 'localMusic.genres', 'localMusic.folders', 'navidrome.title']);
     });
 
     it('hides the tabs the layout settings turn off and Navidrome when it is disabled', () => {
         const tabs = resolveHomeTabs({
-            visibility: { playlist: true, radio: false, explore: false, albums: true, local: false },
+            visibility: { playlist: true, radio: false, explore: false, albums: true, artists: false, genres: false, local: false },
             navidromeEnabled: false,
             online,
             localAvailability: supported,
@@ -122,8 +122,8 @@ describe('home tabs', () => {
         expect(tabs.map(tab => tab.key)).toEqual(['playlist', 'albums']);
     });
 
-    it('shows explore after radio only when the provider has a page of its own and the setting is on', () => {
-        const visibility = { playlist: true, radio: true, explore: true, albums: true, local: false };
+    it('shows explore after the local tabs only when the provider has a page of its own and the setting is on', () => {
+        const visibility = { playlist: true, radio: true, explore: true, albums: true, artists: false, genres: false, local: false };
         const withPage = source({ capabilities: { ...ALL, explore: true } });
         const keysOf = (online: ReturnType<typeof source>, shown = visibility) => resolveHomeTabs({
             visibility: shown,
@@ -131,22 +131,24 @@ describe('home tabs', () => {
             online,
             localAvailability: supported,
         }).map(tab => tab.key);
-        expect(keysOf(withPage)).toEqual(['playlist', 'radio', 'explore', 'albums']);
-        expect(keysOf(source())).toEqual(['playlist', 'radio', 'albums']);
-        expect(keysOf(withPage, { ...visibility, explore: false })).toEqual(['playlist', 'radio', 'albums']);
+        expect(keysOf(withPage)).toEqual(['playlist', 'albums', 'radio', 'explore']);
+        expect(keysOf(source())).toEqual(['playlist', 'albums', 'radio']);
+        expect(keysOf(withPage, { ...visibility, explore: false })).toEqual(['playlist', 'albums', 'radio']);
     });
 
-    it('gives each unavailable tab its reason, naming the provider', () => {
+    it('gives each unavailable localised tab the local reason', () => {
         const tabs = translateHomeTabs(resolveHomeTabs({
-            visibility: { playlist: true, radio: true, explore: false, albums: true, local: true },
+            visibility: { playlist: true, radio: true, explore: false, albums: true, artists: true, genres: true, local: true },
             navidromeEnabled: false,
             online: source({ capabilities: NONE }),
             localAvailability: { supported: false, reason: 'insecure-http' },
         }), t);
         expect(tabs.map(tab => [tab.key, tab.disabledReason])).toEqual([
-            ['playlist', 'status.providerLibraryUnavailable(provider=fallback)'],
-            ['radio', 'status.providerRecommendationsUnavailable(provider=fallback)'],
-            ['albums', 'status.providerUserAlbumsUnavailable(provider=fallback)'],
+            ['playlist', 'localMusic.insecureHttpDisabled'],
+            ['albums', 'localMusic.insecureHttpDisabled'],
+            ['radio', 'localMusic.insecureHttpDisabled'],
+            ['artists', 'localMusic.insecureHttpDisabled'],
+            ['genres', 'localMusic.insecureHttpDisabled'],
             ['local', 'localMusic.insecureHttpDisabled'],
         ]);
     });

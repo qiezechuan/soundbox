@@ -7,12 +7,14 @@ import type { LibraryHomeCard, LibraryLocalDirectoryTreesResource, LibraryLocalD
 import {
     buildLocalHomeCards,
     buildLocalHomeGroups,
+    buildLocalRecommendGroups,
     localBatchSelectionType,
     localHomeSectionOfRow,
     LOCAL_HOME_SECTIONS,
     type LocalHomeRow,
     type LocalHomeSectionKey,
 } from './localHomeModel';
+import { useLocalPlayStatsStore } from '../../../stores/useLocalPlayStatsStore';
 import { getLocalCoverAssetUrl } from '../../../services/localCoverAssetUrl';
 import { applyLocalCollectionCoverOverrides } from '../collection/cover/localCollectionCover';
 import { useLocalCollectionCoverUrls } from '../collection/cover/useLocalCollectionCoverUrls';
@@ -61,12 +63,22 @@ export const useLibraryHomeLocal = ({
     ), [assignments, entities, localPlaylists, localSongs, ready, t]);
     // 自定义封面盖在自动封面上：分组本身照旧按歌推出来，换封面不必重新分组。
     const coverOverrides = useLocalCollectionCoverUrls();
+    // 推荐页签的两组虚拟集合（最近播放 / 最常听）来自播放统计，播放一次就变。
+    const playStats = useLocalPlayStatsStore(state => state.stats);
+    const recommendGroups = useMemo(() => buildLocalRecommendGroups(
+        localSongs,
+        playStats,
+        t,
+        getLocalCoverAssetUrl,
+    ), [localSongs, playStats, t]);
     const groups = useMemo(() => ({
         folders: applyLocalCollectionCoverOverrides(builtGroups.folders, coverOverrides),
         albums: applyLocalCollectionCoverOverrides(builtGroups.albums, coverOverrides),
         artists: builtGroups.artists,
         playlists: applyLocalCollectionCoverOverrides(builtGroups.playlists, coverOverrides),
-    }), [builtGroups, coverOverrides]);
+        genres: applyLocalCollectionCoverOverrides(builtGroups.genres, coverOverrides),
+        recent: recommendGroups,
+    }), [builtGroups, coverOverrides, recommendGroups]);
 
     const sections = useMemo<LibraryHomeLocalSection[]>(() => LOCAL_HOME_SECTIONS.map(section => {
         const sectionGroups = groups[section.key];

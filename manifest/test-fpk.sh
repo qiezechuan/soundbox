@@ -118,11 +118,34 @@ echo "== 3. 启动（cmd/main start）=="
 "$STAGE/cmd/main" status && ok "main status 报告 running" || bad "main status 未报告 running"
 
 BASE="http://127.0.0.1:${PORT}"
-echo "== 4. HTTP 断言 =="
+COOKIE_JAR="${STAGE}/cookies.txt"
+rm -f "$COOKIE_JAR"
+
+echo "== 4. 鉴权断言（账号体系 M1）=="
+auth_status="$(curl -fsS --max-time 5 "${BASE}/nas/api/auth/status" 2>/dev/null)"
+case "$auth_status" in
+    *'"initialized":false'*) ok "auth/status 报告尚未初始化（首次安装）" ;;
+    *'"initialized":true'*)  ok "auth/status 报告已初始化" ;;
+    *) bad "auth/status 异常（${auth_status:-空}）" ;;
+esac
+
+anon_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${BASE}/nas/api/library" 2>/dev/null)"
+[ "$anon_code" = "401" ] && ok "未登录访问曲库被拒（HTTP 401）" || bad "未登录访问曲库返回 ${anon_code}（期望 401）"
+
+setup_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+    -c "$COOKIE_JAR" -H 'Content-Type: application/json' \
+    -d '{"username":"admin","password":"fpk-test-pass-123","displayName":"管理员"}' \
+    "${BASE}/nas/api/auth/setup" 2>/dev/null)"
+[ "$setup_code" = "200" ] && ok "初始化管理员成功（HTTP 200，已下发会话 Cookie）" || bad "初始化管理员返回 ${setup_code}（期望 200）"
+
+me_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -b "$COOKIE_JAR" "${BASE}/nas/api/auth/me" 2>/dev/null)"
+[ "$me_code" = "200" ] && ok "带会话访问 auth/me 通过（HTTP 200）" || bad "带会话访问 auth/me 返回 ${me_code}（期望 200）"
+
+echo "== 5. HTTP 断言 =="
 health="$(curl -fsS --max-time 5 "${BASE}/nas/api/health" 2>/dev/null)"
 if [ -n "$health" ]; then ok "健康检查：${health}"; else bad "健康检查无响应"; fi
 
-lib="$(curl -fsS --max-time 30 "${BASE}/nas/api/library" 2>/dev/null)"
+lib="$(curl -fsS --max-time 30 -b "$COOKIE_JAR" "${BASE}/nas/api/library" 2>/dev/null)"
 if [ -n "$lib" ]; then
     count="$(printf '%s' "$lib" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(Array.isArray(t)?t.length:(t.length||0))}catch(e){console.log("parse-error")}})')"
     if [ "$count" = "parse-error" ]; then bad "曲库接口返回的不是合法 JSON"; else
@@ -139,13 +162,13 @@ asset="$(printf '%s' "$home_size" >/dev/null; curl -fsS --max-time 5 "${BASE}/ru
 # Range 音频流（播放器 seek 依赖它）
 track_id="$(printf '%s' "$lib" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(t[0]&&(t[0].id??t[0].songId)||"")}catch(e){console.log("")}})')"
 if [ -n "$track_id" ]; then
-    range_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -r 0-1023 "${BASE}/nas/api/stream/${track_id}" 2>/dev/null)"
+    range_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -b "$COOKIE_JAR" -r 0-1023 "${BASE}/nas/api/stream/${track_id}" 2>/dev/null)"
     [ "$range_code" = "206" ] && ok "音频流支持 Range（HTTP 206）" || bad "音频流 Range 返回 ${range_code}（期望 206）"
 else
     bad "曲目里取不到 id，跳过 Range 检查"
 fi
 
-echo "== 5. 更换音乐目录后重扫 =="
+echo "== 6. 更换音乐目录后重扫 =="
 MUSIC_ROOT_2="${STAGE}/music2"
 mkdir -p "$MUSIC_ROOT_2/新专辑"
 python3 - "$MUSIC_ROOT_2" <<'PY'
@@ -171,7 +194,7 @@ grep -q "^MUSIC_ROOT=${MUSIC_ROOT_2}$" "$STAGE/etc/soundbox.conf" 2>/dev/null \
 
 count_new=""
 for _ in $(seq 1 40); do
-    lib_new="$(curl -fsS --max-time 5 "${BASE}/nas/api/library" 2>/dev/null)"
+    lib_new="$(curl -fsS --max-time 5 -b "$COOKIE_JAR" "${BASE}/nas/api/library" 2>/dev/null)"
     count_new="$(printf '%s' "$lib_new" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(Array.isArray(t)?t.length:(t.length||0))}catch(e){console.log("parse-error")}})')"
     [ "$count_new" = "3" ] && break
     sleep 1
@@ -185,11 +208,11 @@ if [ "$count_new" = "3" ]; then
         *) bad "曲库内容不是新目录的曲目（${new_title}）" ;;
     esac
     new_id="$(printf '%s' "$lib_new" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const t=j.tracks||j.songs||j.list||(Array.isArray(j)?j:[]);console.log(t[0]&&(t[0].id??t[0].songId)||"")}catch(e){console.log("")}})')"
-    new_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -r 0-1023 "${BASE}/nas/api/stream/${new_id}" 2>/dev/null)"
+    new_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -b "$COOKIE_JAR" -r 0-1023 "${BASE}/nas/api/stream/${new_id}" 2>/dev/null)"
     [ "$new_code" = "206" ] && ok "新目录曲目可正常串流（HTTP 206）" || bad "新目录曲目串流返回 ${new_code}"
 fi
 
-echo "== 6. 停止（cmd/main stop）=="
+echo "== 7. 停止（cmd/main stop）=="
 "$STAGE/cmd/main" stop && ok "main stop 返回 0" || bad "main stop 失败"
 sleep 1
 "$STAGE/cmd/main" status >/dev/null 2>&1 && bad "stop 后 status 仍报 running" || ok "stop 后 status 报 stopped"

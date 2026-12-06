@@ -1,11 +1,13 @@
 import type { TFunction } from 'i18next';
-import { LocalLibraryGroup, LocalPlaylist, LocalSong } from '../../../types';
+import { LocalLibraryGroup, LocalPlaylist, LocalSong, type HomeViewTab } from '../../../types';
 import { sortLocalAlbumSongs, sortLocalFolderSongs } from '../../../utils/localSongSorting';
 import type { LocalLibraryAssignment, LocalLibraryEntity } from '../../../types/localLibrary';
+import type { LocalPlayStats } from '../../../stores/useLocalPlayStatsStore';
+import { selectMostPlayedSongIds, selectRecentlyPlayedSongIds } from '../../../stores/useLocalPlayStatsStore';
 import { getActiveEntities } from '../../../utils/localLibraryIndex';
 import type { LibraryDirectorySelectionType } from '../directory/directory.contract';
 import type { LibraryHomeActionsSnapshot, LibraryHomeCard, LibraryHomeListAction } from './homeModel.contract';
-import { isHomeImportBusy } from './homeSources';
+import { LOCAL_HOME_SECTION_OF_HOME_TAB, isHomeImportBusy, isLocalizedHomeTab } from './homeSources';
 
 // src/library/core/home/localHomeModel.ts
 // Builds local-library overview groups for the desktop Grid3D surface.
@@ -204,7 +206,33 @@ export const buildLocalHomeGroups = (
     const albumList = sortByName(entityAlbumList);
     const artistList = sortByName(entityArtistList);
 
-    const playlistList: LocalLibraryGroup[] = localPlaylists.map(playlist => {
+    // 风格聚合：按歌曲的风格标签（services/nasLibrary 的 toLocalSong 透传的 genre）分组，一个标签多个风格时
+    // 拆开各归一组；没有标签的算「未知风格」。
+    const genreSongs = new Map<string, LocalSong[]>();
+    localSongs.forEach(song => {
+        const labels = (song.genre || '')
+            .split(/[\/,;、]/)
+            .map(label => label.trim())
+            .filter(Boolean);
+        (labels.length ? labels : [t('localMusic.unknownGenre')]).forEach(label => {
+            genreSongs.set(label, [...(genreSongs.get(label) || []), song]);
+        });
+    });
+    const genreList: LocalLibraryGroup[] = sortByName([...genreSongs.entries()].map(([name, songs]) => ({
+        type: 'genre' as const,
+        name,
+        songs: sortLocalFolderSongs(songs),
+        coverUrl: getLocalCoverUrlOf(songs),
+        id: `genre-${name}`,
+        trackCount: songs.length,
+        description: t('localMusic.genres'),
+    })));
+
+    // 「我喜欢的音乐」放第一张：它是播放即收藏的落点（playback/start/useLibraryPlaybackController
+    // 的 collectLocalSongOnPlay），每次播放都会往里加歌，要一眼能看到。
+    const playlistList: LocalLibraryGroup[] = [...localPlaylists]
+        .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite))
+        .map(playlist => {
         const playlistSongs = playlist.songIds
             .map(songId => songsById.get(songId))
             .filter((song): song is LocalSong => Boolean(song));
@@ -220,21 +248,75 @@ export const buildLocalHomeGroups = (
             description: playlist.isFavorite ? t('localMusic.favoritePlaylist') : t('home.playlists'),
             isVirtual: playlist.isFavorite,
         };
-    });
+        });
 
     return {
         folders: folderList,
         albums: albumList,
         artists: artistList,
         playlists: playlistList,
+        genres: genreList,
     };
 };
 
 export type LocalHomeGroups = ReturnType<typeof buildLocalHomeGroups>;
 
-/** 本地页签的 section（顺序即 activeRow 0–3）。 */
-export type LocalHomeSectionKey = 'folders' | 'albums' | 'artists' | 'playlists';
-export type LocalHomeRow = 0 | 1 | 2 | 3;
+/** How many songs each recommendation group keeps. */
+const RECOMMEND_GROUP_SIZE = 100;
+
+/**
+ * 推荐页签的两组虚拟集合：最近播放（按最后一次播放时间倒序）、最常听（按播放次数倒序，至少两次才算）。
+ * 播放统计见 stores/useLocalPlayStatsStore，播放历史为空时返回空数组（页签显示空状态）。
+ */
+export const buildLocalRecommendGroups = (
+    localSongs: LocalSong[],
+    stats: LocalPlayStats,
+    t: TFunction,
+    coverAssetUrl: LocalCoverAssetUrlResolver,
+): LocalLibraryGroup[] => {
+    const songsById = new Map(localSongs.map(song => [song.id, song]));
+    const knownSongIds = new Set(songsById.keys());
+    const pickSongs = (songIds: string[]): LocalSong[] => songIds
+        .map(songId => songsById.get(songId))
+        .filter((song): song is LocalSong => Boolean(song));
+
+    const recentSongs = pickSongs(selectRecentlyPlayedSongIds(stats, knownSongIds, RECOMMEND_GROUP_SIZE));
+    const mostPlayedSongs = pickSongs(selectMostPlayedSongIds(stats, knownSongIds, RECOMMEND_GROUP_SIZE, 2));
+
+    const groups: LocalLibraryGroup[] = [];
+    if (recentSongs.length > 0) {
+        groups.push({
+            type: 'recommend',
+            name: t('localMusic.recentlyPlayed'),
+            songs: recentSongs,
+            coverUrl: getLocalCoverUrl(recentSongs, coverAssetUrl),
+            id: 'recommend-__recent__',
+            isVirtual: true,
+            trackCount: recentSongs.length,
+            description: t('localMusic.recentlyPlayed'),
+        });
+    }
+    if (mostPlayedSongs.length > 0) {
+        groups.push({
+            type: 'recommend',
+            name: t('localMusic.mostPlayed'),
+            songs: mostPlayedSongs,
+            coverUrl: getLocalCoverUrl(mostPlayedSongs, coverAssetUrl),
+            id: 'recommend-__most-played__',
+            isVirtual: true,
+            trackCount: mostPlayedSongs.length,
+            description: t('localMusic.mostPlayed'),
+        });
+    }
+    return groups;
+};
+
+/**
+ * 本地页签的 section（顺序即 activeRow 0–5）。首页一级页签本地化之后，歌单、专辑、推荐、歌手、风格、本地
+ * 每个一级页签各对应这里的一个 section（映射见 HOME_TAB_OF_LOCAL_SECTION）。
+ */
+export type LocalHomeSectionKey = 'playlists' | 'albums' | 'recent' | 'artists' | 'genres' | 'folders';
+export type LocalHomeRow = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type LocalHomeSectionDefinition = {
     key: LocalHomeSectionKey;
@@ -246,16 +328,38 @@ export type LocalHomeSectionDefinition = {
 };
 
 export const LOCAL_HOME_SECTIONS: readonly LocalHomeSectionDefinition[] = [
-    { key: 'folders', row: 0, labelKey: 'localMusic.foldersAndPlaylists', emptyKey: 'localMusic.noFoldersFound' },
+    { key: 'playlists', row: 0, labelKey: 'localMusic.myPlaylists', fallbackLabelKey: 'home.playlists', emptyKey: 'localMusic.noPlaylistsFound' },
     { key: 'albums', row: 1, labelKey: 'localMusic.albums', emptyKey: 'localMusic.noAlbumsFound' },
-    { key: 'artists', row: 2, labelKey: 'localMusic.artists', emptyKey: 'localMusic.noArtistsFound' },
-    { key: 'playlists', row: 3, labelKey: 'localMusic.customPlaylists', fallbackLabelKey: 'home.playlists', emptyKey: 'localMusic.noPlaylistsFound' },
+    { key: 'recent', row: 2, labelKey: 'localMusic.recommended', emptyKey: 'localMusic.noRecentPlays' },
+    { key: 'artists', row: 3, labelKey: 'localMusic.artists', emptyKey: 'localMusic.noArtistsFound' },
+    { key: 'genres', row: 4, labelKey: 'localMusic.genres', emptyKey: 'localMusic.noGenresFound' },
+    { key: 'folders', row: 5, labelKey: 'localMusic.folders', emptyKey: 'localMusic.noFoldersFound' },
 ];
 
-/** activeRow 对应的 section（越界时回到 folders）。 */
+/** activeRow 对应的 section（越界时回到第一个）。 */
 export const localHomeSectionOfRow = (row: number): LocalHomeSectionDefinition => (
     LOCAL_HOME_SECTIONS.find(section => section.row === row) ?? LOCAL_HOME_SECTIONS[0]
 );
+
+/**
+ * 本地 section → 首页一级页签：歌单 → 我的歌单、专辑 → 专辑、推荐（最近播放 / 最常听）→ 推荐、
+ * 歌手 / 风格各自一个、文件夹 → 本地。tab → section 的表在 homeSources（LOCAL_HOME_SECTION_OF_HOME_TAB），
+ * 这里只是它的反查。
+ */
+export const HOME_TAB_OF_LOCAL_SECTION = Object.fromEntries(
+    Object.entries(LOCAL_HOME_SECTION_OF_HOME_TAB).map(([tab, section]) => [section, tab]),
+) as Record<LocalHomeSectionKey, HomeViewTab>;
+
+/** 一级页签对应的本地 section；不是本地化页签（explore / navidrome）时为 null。 */
+export const localHomeSectionOfTab = (tab: HomeViewTab): LocalHomeSectionKey | null => (
+    isLocalizedHomeTab(tab) ? LOCAL_HOME_SECTION_OF_HOME_TAB[tab] as LocalHomeSectionKey : null
+);
+
+/** 一级页签对应的 activeRow（不是本地化页签时为 null）。 */
+export const localHomeRowOfTab = (tab: HomeViewTab): LocalHomeRow | null => {
+    const key = localHomeSectionOfTab(tab);
+    return key ? LOCAL_HOME_SECTIONS.find(section => section.key === key)!.row : null;
+};
 
 /** 本地分组 → 首页卡片（带歌曲 id，批量范围按它去重保序；raw 是分组本身，打开集合时用）。 */
 export const buildLocalHomeCards = (groups: readonly LocalLibraryGroup[]): LibraryHomeCard[] => groups.map(group => ({
@@ -270,7 +374,7 @@ export const buildLocalHomeCards = (groups: readonly LocalLibraryGroup[]): Libra
     raw: group,
 }));
 
-/** 支持批量的本地 section（文件夹、专辑、歌手）；歌单没有批量。 */
+/** 支持批量的本地 section（文件夹、专辑、歌手）；歌单、推荐、风格没有批量。 */
 export const localBatchSelectionType = (section: LocalHomeSectionKey): LibraryDirectorySelectionType | null => (
     section === 'folders' || section === 'albums' || section === 'artists' ? section : null
 );

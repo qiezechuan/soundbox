@@ -31,7 +31,8 @@ import { resolvePlaybackSurface, usePlaybackEntryViewStore, type PlaybackEntryVi
 type ViewState = AppView;
 
 type LocalMusicNavigationState = {
-    activeRow: 0 | 1 | 2 | 3;
+    /** 本地首页的行：0 我的歌单、1 专辑、2 推荐、3 歌手、4 风格、5 本地文件夹。 */
+    activeRow: 0 | 1 | 2 | 3 | 4 | 5;
     selectedGroup: LocalLibraryGroup | null;
     detailStack: LocalLibraryGroup[];
     detailOriginView: 'home' | 'player' | null;
