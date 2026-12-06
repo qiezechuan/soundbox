@@ -58,6 +58,23 @@ fi
 
 mkdir -p "$PKG_VAR" "$PKG_VAR/cache" "$PKG_ETC"
 
+# ---------- 安装身份 ----------
+# 每次全新安装换一个 id：前端据此识别「重装过」，把浏览器端上一份曲库快照、歌单、缩略图清掉。
+# 卸载时选「保留应用数据」→ var 还在 → id 不变 → 数据照旧保留；
+# 选「删除应用数据」→ var 被删 → 这里写入新 id → 重装后从零开始。
+# 升级走 upgrade_callback，不碰这个文件，所以升级不会误清数据。
+INSTALL_ID_FILE="${PKG_VAR}/install-id"
+if [ ! -s "$INSTALL_ID_FILE" ]; then
+    install_id="$(date +%Y%m%d%H%M%S)-$$-$(od -An -N4 -tu4 /dev/urandom 2>/dev/null | tr -dc '0-9')"
+    if printf '%s\n' "$install_id" > "$INSTALL_ID_FILE" 2>/dev/null; then
+        log "写入安装身份 ${INSTALL_ID_FILE}（${install_id}）"
+    else
+        log "警告：安装身份写入失败（${INSTALL_ID_FILE}），重装后浏览器端旧数据需手动清理"
+    fi
+else
+    log "沿用已有安装身份（保留了应用数据，不清理浏览器端旧数据）"
+fi
+
 if [ -f "$CONF_FILE" ]; then
     # 升级/重装：只在用户本次确实填了新值时才覆盖，否则保留原配置
     log "沿用已有配置 ${CONF_FILE}"

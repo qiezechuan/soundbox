@@ -34,7 +34,20 @@ const BASE_PATH = normalizeBasePath(process.env.FOLIA_BASE_PATH || '/music');
 const API_PREFIX = `${BASE_PATH}/nas/api`;
 
 const MUSIC_ROOT_RAW = process.env.NAS_MUSIC_ROOT || path.join(os.homedir(), 'Music');
-const MUSIC_ROOT = path.resolve(MUSIC_ROOT_RAW);
+// 音乐根目录可以在运行时切换（前端「选择音乐目录」→ POST /nas/api/library/root），
+// 所以这里是 let 而不是 const：safeJoinInsideRoot / walk / 封面重建都读这一个变量。
+let MUSIC_ROOT = path.resolve(MUSIC_ROOT_RAW);
+
+/**
+ * 应用配置文件（fnOS 下是 ${TRIM_ETC}/soundbox.conf，cmd/main 启动时读它的 MUSIC_ROOT）。
+ * 用户在这里选过目录后要把值写回去，否则应用重启（main 脚本重新解析 conf）又会回到旧目录。
+ */
+const CONF_FILE = (() => {
+    const explicit = String(process.env.SOUNDBOX_CONF_FILE || '').trim();
+    if (explicit) return explicit;
+    const etc = String(process.env.TRIM_ETC || '').trim();
+    return etc ? path.join(etc, 'soundbox.conf') : '';
+})();
 
 const AUDIO_EXT = new Set(['.mp3', '.flac', '.m4a', '.wav', '.ogg', '.opus', '.aac']);
 // 与前端 src/services/localMusicService.ts 的歌词格式优先级保持一致
@@ -55,6 +68,24 @@ const log = (...args) => console.log('[NAS-Music]', ...args);
 // ---------------------------------------------------------------------------
 
 const AUTH_DATA_DIR = resolveAuthDataDir({ projectRoot: PROJECT_ROOT, env: process.env });
+
+/**
+ * 安装身份（install-id）：每次全新安装由 manifest/fpk/cmd/install_callback 写一个随机值，
+ * 升级走 upgrade_callback，不写、也不覆盖已有值。
+ *
+ * 为什么需要：曲库索引与封面缓存在 target/.nas-cache，卸载时随应用目录一起消失；
+ * 但浏览器端还有一份 IndexedDB（曲库快照、歌单、缩略图），卸载钩子碰不到。
+ * 前端启动时把这个值和上次记住的比对，不一致 = 重新安装过 → 清掉上一份浏览器数据。
+ */
+const INSTALL_ID_FILE = path.join(path.dirname(AUTH_DATA_DIR), 'install-id');
+
+const readInstallId = async () => {
+    try {
+        return (await fsp.readFile(INSTALL_ID_FILE, 'utf8')).trim();
+    } catch {
+        return '';
+    }
+};
 
 /**
  * 飞牛统一网关的 socket 路径。fnOS 会把 TRIM_APPDEST 注入进来，
@@ -401,6 +432,160 @@ async function bootstrapLibrary() {
 }
 
 // ---------------------------------------------------------------------------
+// 曲库根目录：应用内选目录（参考飞牛音乐「音乐文件夹设置」）
+// ---------------------------------------------------------------------------
+//
+// fnOS 以 package 用户跑本应用，NAS 上的个人 / 共享目录默认不可读，必须先在
+// 「系统设置 → 应用 → 音舱 → 可访问文件」授权一次；授权结果由平台注入
+// TRIM_DATA_ACCESSIBLE_PATHS（':' 分隔）。所以这里的目录浏览器只能在这几个根之内活动，
+// 它不是「绕过授权」，而是让用户不用记路径、不用来回跳设置页。
+
+/** 系统 / NAS 自己生成的目录，浏览时不展示也不扫描。 */
+const IGNORED_DIR_NAMES = new Set([
+    '@eaDir', '#recycle', '$RECYCLE.BIN', 'lost+found', '.@__thumb', '.Trash', 'System Volume Information',
+]);
+
+const splitPathList = (value) => String(value || '')
+    .split(':')
+    .map(item => item.trim())
+    .filter(Boolean);
+
+/** target 是否就是 root 或位于 root 之内（按路径段比较，避免 /vol1/Music2 命中 /vol1/Music）。 */
+const isInsideRoot = (target, root) => (
+    target === root || target.startsWith(root.endsWith(path.sep) ? root : `${root}${path.sep}`)
+);
+
+/** 允许浏览的根：开发用 SOUNDBOX_FS_ROOTS，fnOS 用平台注入的授权目录，另加当前曲库根。 */
+function resolveAccessibleRoots() {
+    const candidates = [
+        ...splitPathList(process.env.SOUNDBOX_FS_ROOTS),
+        ...splitPathList(process.env.TRIM_DATA_ACCESSIBLE_PATHS || process.env.TRIM_DATA_SHARE_PATHS),
+        MUSIC_ROOT,
+    ];
+    const usable = [];
+    for (const candidate of candidates) {
+        const abs = path.resolve(candidate);
+        if (usable.includes(abs)) continue;
+        try {
+            if (!fs.statSync(abs).isDirectory()) continue;
+        } catch {
+            continue;
+        }
+        usable.push(abs);
+    }
+    // 只保留最上层：授权目录 /vol1/1000 已经覆盖里面的 /vol1/1000/Music，
+    // 两个都列出来会让用户看到「父目录」和它里面的「音乐目录」两个并行入口，既乱又回不去上级。
+    const roots = usable.filter((abs, index) => !usable.some((other, otherIndex) => otherIndex !== index && isInsideRoot(abs, other)));
+    // 非 FPK 环境（本地开发）没有任何授权信息：退到用户主目录，至少能挑一个真实目录
+    if (roots.length === 0) roots.push(os.homedir());
+    return roots;
+}
+
+/** 目录下直接音频文件数（只读一层，用来在列表里标出「这个文件夹里有歌」）。 */
+async function countAudioFiles(dirAbs) {
+    try {
+        const entries = await fsp.readdir(dirAbs, { withFileTypes: true });
+        return entries.filter(entry => entry.isFile() && AUDIO_EXT.has(path.extname(entry.name).toLowerCase())).length;
+    } catch {
+        return 0;
+    }
+}
+
+const rootEntriesOf = (roots) => Promise.all(roots.map(async root => ({
+    name: path.basename(root) || root,
+    path: root,
+    audioCount: await countAudioFiles(root),
+})));
+
+/** 列目录：只回子文件夹（选的是音乐目录，不需要看到文件），带各自的直接音频数。 */
+async function listSubDirectories(dirAbs) {
+    const entries = await fsp.readdir(dirAbs, { withFileTypes: true });
+    const dirNames = entries
+        .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !IGNORED_DIR_NAMES.has(entry.name))
+        .map(entry => entry.name)
+        .sort((left, right) => left.localeCompare(right, 'zh-Hans-CN'));
+
+    const children = await runWithConcurrency(dirNames, SCAN_CONCURRENCY, async (name) => {
+        const childAbs = path.join(dirAbs, name);
+        return { name, path: childAbs, audioCount: await countAudioFiles(childAbs) };
+    });
+    // 有歌的目录排前面，其余按名字
+    return children.sort((left, right) => (
+        Number(right.audioCount > 0) - Number(left.audioCount > 0)
+        || left.name.localeCompare(right.name, 'zh-Hans-CN')
+    ));
+}
+
+/** 把 MUSIC_ROOT 整体切到新目录：清掉按旧相对路径建的所有索引与缓存。 */
+function switchMusicRoot(nextRoot) {
+    MUSIC_ROOT = path.resolve(nextRoot);
+    libraryState.root = MUSIC_ROOT;
+    libraryState.rootName = path.basename(MUSIC_ROOT) || MUSIC_ROOT;
+    libraryState.songs = [];
+    libraryState.scannedAt = 0;
+    libraryState.error = null;
+    libraryState.stats = { total: 0, parsed: 0, skipped: 0, failed: 0 };
+    metaCache.clear();
+    coverIndex.clear();
+    lyricIndex.clear();
+    fileIndex.clear();
+}
+
+/** 把新根目录写回配置文件（MUSIC_ROOT= 行），让重启后仍停在这个目录。 */
+async function persistMusicRoot(dirAbs) {
+    if (!CONF_FILE) return false;
+    try {
+        let text = '';
+        try {
+            text = await fsp.readFile(CONF_FILE, 'utf8');
+        } catch {
+            text = '';
+        }
+        const line = `MUSIC_ROOT=${dirAbs}`;
+        if (/^MUSIC_ROOT=.*$/m.test(text)) {
+            text = text.replace(/^MUSIC_ROOT=.*$/m, line);
+        } else {
+            text = text ? `${text.replace(/\n*$/, '\n')}${line}\n` : `${line}\n`;
+        }
+        await fsp.mkdir(path.dirname(CONF_FILE), { recursive: true });
+        await fsp.writeFile(CONF_FILE, text, 'utf8');
+        return true;
+    } catch (error) {
+        log(`写入配置文件失败（本次切换仍然生效，重启后会回到旧目录）：${error.message}`);
+        return false;
+    }
+}
+
+/** 读请求体（只用于小 JSON），超过 limit 直接拒绝。 */
+function readJsonBody(req, limit = 8 * 1024) {
+    return new Promise((resolve, reject) => {
+        let size = 0;
+        const chunks = [];
+        req.on('data', (chunk) => {
+            size += chunk.length;
+            if (size > limit) {
+                reject(new Error('payload-too-large'));
+                req.destroy();
+                return;
+            }
+            chunks.push(chunk);
+        });
+        req.on('end', () => {
+            if (!chunks.length) {
+                resolve({});
+                return;
+            }
+            try {
+                resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+            } catch (error) {
+                reject(error);
+            }
+        });
+        req.on('error', reject);
+    });
+}
+
+// ---------------------------------------------------------------------------
 // HTTP 工具
 // ---------------------------------------------------------------------------
 
@@ -631,6 +816,12 @@ function createRequestHandler({ isGateway }) {
             }
         }
 
+        // 前端启动时问一句「这是哪一次安装」：和上次记住的不一致，说明重装过，清掉浏览器里的旧曲库与歌单
+        if (pathname === API_PREFIX + '/install-info') {
+            sendJson(res, 200, { installId: await readInstallId() });
+            return;
+        }
+
         if (pathname === API_PREFIX + '/library') {
             if (url.searchParams.get('force') === '1') scanLibrary({ force: true }).catch(() => {});
             sendJson(res, 200, {
@@ -648,6 +839,130 @@ function createRequestHandler({ isGateway }) {
         if (pathname === API_PREFIX + '/rescan') {
             scanLibrary({ force: true }).catch(() => {});
             sendJson(res, 200, { ok: true, scanning: true });
+            return;
+        }
+
+        // 当前曲库根目录（GET）与切换（POST），供「选择音乐目录」弹窗使用
+        if (pathname === API_PREFIX + '/library/root') {
+            const roots = resolveAccessibleRoots();
+            if (req.method === 'POST') {
+                let body;
+                try {
+                    body = await readJsonBody(req);
+                } catch {
+                    sendError(res, 400, 'invalid-body');
+                    return;
+                }
+                const requested = typeof body?.path === 'string' ? body.path.trim() : '';
+                if (!requested) {
+                    sendError(res, 400, 'path-required');
+                    return;
+                }
+                let real;
+                try {
+                    real = await fsp.realpath(path.resolve(requested));
+                } catch {
+                    sendError(res, 404, 'path-not-found');
+                    return;
+                }
+                let stat;
+                try {
+                    stat = await fsp.stat(real);
+                } catch {
+                    sendError(res, 404, 'path-not-found');
+                    return;
+                }
+                if (!stat.isDirectory()) {
+                    sendError(res, 400, 'not-a-directory');
+                    return;
+                }
+                if (!roots.some(root => isInsideRoot(real, root))) {
+                    sendError(res, 403, 'path-not-accessible');
+                    return;
+                }
+                try {
+                    await fsp.access(real, fs.constants.R_OK);
+                } catch {
+                    sendError(res, 403, 'path-not-readable');
+                    return;
+                }
+                switchMusicRoot(real);
+                const saved = await persistMusicRoot(real);
+                // 旧根的曲库快照与封面缓存对新根没有意义
+                await fsp.rm(path.join(CACHE_DIR, 'library.json'), { force: true }).catch(() => {});
+                await fsp.rm(path.join(CACHE_DIR, 'covers'), { recursive: true, force: true }).catch(() => {});
+                scanLibrary({ force: true }).catch(() => {});
+                log(`曲库根目录已切换：${real}（写入配置：${saved ? CONF_FILE : '否'}）`);
+                sendJson(res, 200, {
+                    ok: true,
+                    root: MUSIC_ROOT,
+                    rootName: libraryState.rootName,
+                    saved,
+                    scanning: true,
+                });
+                return;
+            }
+            sendJson(res, 200, {
+                ok: true,
+                root: MUSIC_ROOT,
+                rootName: libraryState.rootName,
+                roots: await rootEntriesOf(roots),
+                configurable: Boolean(CONF_FILE),
+                scanning: libraryState.scanning,
+            });
+            return;
+        }
+
+        // 目录浏览：只列子文件夹，且只允许在已授权根目录之内
+        if (pathname === API_PREFIX + '/fs/list') {
+            const roots = resolveAccessibleRoots();
+            const requested = (url.searchParams.get('path') || '').trim();
+            const rootEntries = await rootEntriesOf(roots);
+
+            if (!requested) {
+                if (roots.length > 1) {
+                    // 有多个授权位置：先让用户挑一个根
+                    sendJson(res, 200, { ok: true, path: '', parent: null, entries: rootEntries, roots: rootEntries, root: MUSIC_ROOT });
+                    return;
+                }
+                sendJson(res, 200, {
+                    ok: true,
+                    path: roots[0],
+                    parent: null,
+                    entries: await listSubDirectories(roots[0]).catch(() => []),
+                    roots: rootEntries,
+                    root: MUSIC_ROOT,
+                });
+                return;
+            }
+
+            let real;
+            try {
+                real = await fsp.realpath(path.resolve(requested));
+            } catch {
+                sendError(res, 404, 'path-not-found');
+                return;
+            }
+            if (!roots.some(root => isInsideRoot(real, root))) {
+                sendError(res, 403, 'path-not-accessible');
+                return;
+            }
+            try {
+                await fsp.access(real, fs.constants.R_OK);
+            } catch {
+                sendError(res, 403, 'path-not-readable');
+                return;
+            }
+            const entries = await listSubDirectories(real).catch((error) => {
+                log(`列目录失败 ${real}: ${error.message}`);
+                return null;
+            });
+            if (!entries) {
+                sendError(res, 403, 'path-not-readable');
+                return;
+            }
+            const parent = roots.includes(real) ? null : path.dirname(real);
+            sendJson(res, 200, { ok: true, path: real, parent, entries, roots: rootEntries, root: MUSIC_ROOT });
             return;
         }
 
