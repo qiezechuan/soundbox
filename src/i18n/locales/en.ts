@@ -4328,26 +4328,26 @@ export default {
       }
     },
     "v0_7_29": {
-      "intro": "Welcome to 0.7.29, the Feynman Update—a major update. Personal FM gets its own radio wall, there is a new lyric style called Metaphor, and a performance check tells you how much visual quality this computer can handle.",
-      "radioWall": {
-        "title": "Lattice radio wall",
-        "description": "In Personal FM, Lattice becomes a ring of cards: upcoming songs are question-mark cards that flip over when their turn comes. Regular queues can use it too via Wall form in Settings."
+      "intro": "This release is a Soundbox update: a flat-note icon, an installer that picks your music folder for you, and settings text that no longer shows a caret.",
+      "appIcon": {
+        "title": "New icon, cleaner launch",
+        "description": "The app now wears a flat note icon, matching on the desktop and in the installer package; on launch the note drops in with a 1.2s metallic bounce."
       },
-      "metaphor": {
-        "title": "New lyric style: Metaphor",
-        "description": "Ink blobs, halftone dots and physics line drawings laid out like a page, with hard cuts on the beat. Smart motion adds an annihilation-collision effect, and instrumentals change the picture section by section."
+      "installer": {
+        "title": "Setup wizard: just pick a folder",
+        "description": "No more typing music paths. Grant the music folder through the panel's accessible files and choose your port. The install finishes the grant for you."
       },
-      "perfCheck": {
-        "title": "Performance check and faster analysis",
-        "description": "The first row of Motion & performance measures your frame rate with analysis running and recommends resolution, anti-aliasing and frame-rate limits. Vocal and drum separation on Windows is much faster and no longer drags the visuals down."
+      "account": {
+        "title": "Account and uninstall options",
+        "description": "Settings now has the account entry points, and uninstalling lets you decide whether local data goes with it."
       },
-      "shuffleSearch": {
-        "title": "Shuffle and search history",
-        "description": "Albums, playlists and an artist’s top songs get a shuffle button next to Play all, and Playback has a new Shuffle in rounds option. Search boxes and the command palette list your past searches."
+      "localOnly": {
+        "title": "Your own library only",
+        "description": "Online source entries and wording are gone; playback, lyrics and covers all come from your local library. The app is named Soundbox throughout."
       },
-      "moreDetails": {
-        "title": "More improvements",
-        "description": "AI settings have their own AI service page. The remote control window has its own settings page and can show two lyric lines. In click-through mode an always-on-top button sits next to the lock. Cover accent colors look better. Songs you uploaded to Apple Music now play."
+      "polish": {
+        "title": "Small fixes",
+        "description": "The help page lost a redundant upstream row, settings text no longer shows a caret you cannot edit, and rescanning after changing the music folder works again."
       }
     },
     "v0_7_28": {
@@ -4880,6 +4880,23 @@ export default {
     "deleteFolderNote": "Disk files stay unchanged.",
     "deleteSubfolderMessage": "Remove “{{folderName}}” and skip future scans. Restore in All view. Disk files stay unchanged.",
     "deleteRootFolderMessage": "Remove “{{folderName}}” and all its tracks from the library. Disk files stay unchanged.",
+    "selectMusicFolder": "Choose music folder",
+    "selectMusicFolderPending": "Switching…",
+    "nasFolderTitle": "Music folder settings",
+    "nasFolderSubtitle": "Pick the folder that holds your music. Only authorised locations can be browsed.",
+    "nasFolderUse": "Use this folder",
+    "nasFolderUp": "Up",
+    "nasFolderReload": "Reload",
+    "nasFolderRetry": "Retry",
+    "nasFolderEmpty": "No subfolders here",
+    "nasFolderCurrent": "Current: {{name}}",
+    "nasSongCount": "{{count}} songs",
+    "nasFolderForbidden": "This folder is outside the allowed locations. Add it under System Settings → App → Soundbox → Accessible files first.",
+    "nasFolderMissing": "This folder no longer exists or has been moved.",
+    "nasFolderFailed": "Failed to read the folder. Please try again.",
+    "nasFolderSwitched": "Switched to “{{name}}”. Rescanning the library.",
+    "nasRescanStarted": "Rescanning the music folder…",
+    "nasRescanFinished": "Library updated.",
     "importNotSupported": "Folder import not supported in this browser or cancelled",
     "insecureHttpDisabled": "Local library is disabled on remote HTTP. Use HTTPS, localhost, or the Electron app.",
     "resyncFailed": "Failed to resync folder. Please try again.",

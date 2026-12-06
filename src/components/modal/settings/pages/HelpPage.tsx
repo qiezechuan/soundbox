@@ -23,8 +23,6 @@ const REPOSITORY_URL = 'https://github.com/qiezechuan/soundbox';
 const REPOSITORY_NAME = 'qiezechuan/soundbox';
 // 「问题反馈」按钮跳这个仓库的 issue 页：版本行整行可复制，用户把它和复现步骤一起贴过去。
 const ISSUES_URL = `${REPOSITORY_URL}/issues`;
-// 界面与播放器来自上游 Folia Web（AGPL-3.0），帮助页留一个能看见上游的入口。
-const UPSTREAM_URL = 'https://github.com/folia-ce/folia-web';
 // 歌词数据来自这两个公开库，两个地址与设置里「歌词来源」页脚注的是同一对。
 const AMLL_TTML_DB_URL = 'https://github.com/amll-dev/amll-ttml-db';
 const LRCLIB_URL = 'https://lrclib.net';
@@ -193,14 +191,6 @@ const HelpPage: React.FC<HelpPageProps> = ({ onOpenReleaseNotes, onProjectLabelC
                     </Button>
                 </Row>
                 <Row sub notice={t('help.issueFeedbackNotice')} />
-                {/* 上游项目：界面与播放器来自 Folia Web，协议 AGPL-3.0，留一颗「查看上游」。 */}
-                <Row label={t('help.openSourceProject')}>
-                    <Button onClick={() => openOutsideLink(UPSTREAM_URL)}>
-                        {t('help.viewUpstream')}
-                        <ExternalLink size={12} />
-                    </Button>
-                </Row>
-                <Row sub notice={t('help.upstreamNotice')} />
                 {/* 歌词数据的署名：两行 —— 去哪看（两个仓库），和它们各自的协议、以及歌词版权归谁。 */}
                 <Row label={t('help.lyricDataSources')}>
                     <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs leading-[18px] text-[color:var(--st-t1)]">

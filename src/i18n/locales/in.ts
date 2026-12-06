@@ -4328,26 +4328,26 @@ export default {
       }
     },
     "v0_7_29": {
-      "intro": "Selamat datang di 0.7.29, Feynman Update—sebuah pembaruan besar. FM Pribadi kini punya dinding radio sendiri, ada gaya lirik baru bernama Metaphor, dan pemeriksaan performa memberi tahu seberapa tinggi kualitas visual yang sanggup dijalankan komputer ini.",
-      "radioWall": {
-        "title": "Dinding radio Lattice",
-        "description": "Di FM Pribadi, Lattice menjadi lingkaran kartu: lagu berikutnya berupa kartu tanda tanya yang terbuka saat gilirannya tiba. Antrean biasa juga bisa memakainya lewat Bentuk dinding di Pengaturan."
+      "intro": "Rilis ini adalah pembaruan Soundbox: ikon not datar, pemasang yang memilih folder musik Anda, dan teks pengaturan yang tidak lagi menampilkan kursor.",
+      "appIcon": {
+        "title": "Ikon baru, peluncuran lebih rapi",
+        "description": "Aplikasi kini memakai ikon not datar, sama di desktop maupun di paket pemasang; saat dibuka not itu masuk dengan animasi memantul metalik 1,2 detik."
       },
-      "metaphor": {
-        "title": "Gaya lirik baru: Metaphor",
-        "description": "Gumpalan tinta, titik halftone, dan sketsa garis fisika tersusun seperti halaman, dengan potongan tajam mengikuti ketukan. Gerak cerdas menambahkan efek tabrakan anihilasi, dan musik instrumental berganti gambar per bagian."
+      "installer": {
+        "title": "Wizard pemasangan: cukup pilih folder",
+        "description": "Tidak perlu lagi mengetik jalur musik. Beri akses folder musik lewat berkas yang dapat diakses di panel dan isi porta sendiri. Pemasangan menyelesaikan pemberian akses."
       },
-      "perfCheck": {
-        "title": "Pemeriksaan performa dan analisis lebih cepat",
-        "description": "Baris pertama Gerakan & performa mengukur frame rate saat analisis berjalan dan merekomendasikan resolusi, anti-aliasing, serta batas frame rate. Pemisahan vokal dan drum di Windows jauh lebih cepat dan tidak lagi memperlambat tampilan."
+      "account": {
+        "title": "Akun dan opsi pencopotan",
+        "description": "Pengaturan kini punya pintu masuk akun, dan saat mencopot pemasangan Anda bisa memilih apakah data lokal ikut dihapus."
       },
-      "shuffleSearch": {
-        "title": "Acak dan riwayat pencarian",
-        "description": "Album, playlist, dan lagu teratas artis punya tombol acak di samping Putar semua, dan Pemutaran punya opsi baru Acak per putaran. Kotak pencarian dan palet perintah menampilkan pencarian sebelumnya."
+      "localOnly": {
+        "title": "Hanya pustaka Anda sendiri",
+        "description": "Entri dan istilah sumber daring sudah dibersihkan; pemutaran, lirik, dan sampul semuanya dari pustaka lokal. Nama aplikasi seragam menjadi Soundbox."
       },
-      "moreDetails": {
-        "title": "Peningkatan lainnya",
-        "description": "Pengaturan AI kini punya halaman Layanan AI sendiri. Jendela remote control punya halaman pengaturan sendiri dan bisa menampilkan dua baris lirik. Dalam mode klik-tembus, tombol selalu di atas ada di samping kunci. Warna aksen dari sampul lebih enak dilihat. Lagu yang kamu unggah ke Apple Music kini bisa diputar."
+      "polish": {
+        "title": "Perbaikan kecil",
+        "description": "Halaman bantuan kehilangan satu baris proyek hulu yang berlebihan, teks pengaturan tidak lagi menampilkan kursor yang tak bisa diedit, dan pemindaian ulang setelah mengganti folder musik kembali berfungsi."
       }
     },
     "v0_7_28": {
@@ -4880,6 +4880,23 @@ export default {
     "deleteFolderNote": "Catatan: Ini hanya akan menghapus lagu dari perpustakaan Anda. File Anda di disk tidak akan terpengaruh.",
     "deleteSubfolderMessage": "Hapus “{{folderName}}” dan lewati pemindaian berikutnya. Pulihkan dari tampilan Semua. File di disk tidak berubah.",
     "deleteRootFolderMessage": "Hapus “{{folderName}}” beserta semua lagunya dari perpustakaan. File di disk tidak berubah.",
+    "selectMusicFolder": "Pilih folder musik",
+    "selectMusicFolderPending": "Mengalihkan…",
+    "nasFolderTitle": "Pengaturan folder musik",
+    "nasFolderSubtitle": "Pilih folder tempat musik Anda disimpan. Hanya lokasi yang diizinkan dapat dijelajahi.",
+    "nasFolderUse": "Gunakan folder ini",
+    "nasFolderUp": "Naik",
+    "nasFolderReload": "Muat ulang",
+    "nasFolderRetry": "Coba lagi",
+    "nasFolderEmpty": "Tidak ada subfolder di sini",
+    "nasFolderCurrent": "Saat ini: {{name}}",
+    "nasSongCount": "{{count}} lagu",
+    "nasFolderForbidden": "Folder ini di luar lokasi yang diizinkan. Tambahkan dulu di Pengaturan Sistem → Aplikasi → Soundbox → File yang dapat diakses.",
+    "nasFolderMissing": "Folder ini tidak ada lagi atau telah dipindahkan.",
+    "nasFolderFailed": "Gagal membaca folder. Silakan coba lagi.",
+    "nasFolderSwitched": "Beralih ke “{{name}}”. Memindai ulang pustaka.",
+    "nasRescanStarted": "Memindai ulang folder musik…",
+    "nasRescanFinished": "Pustaka telah diperbarui.",
     "importNotSupported": "Impor folder tidak didukung di browser ini atau dibatalkan",
     "insecureHttpDisabled": "Perpustakaan lokal dinonaktifkan di HTTP remote. Gunakan HTTPS, localhost, atau aplikasi Electron.",
     "resyncFailed": "Gagal menyinkronkan ulang folder. Silakan coba lagi.",
