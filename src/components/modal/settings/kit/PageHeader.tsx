@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { Tabs } from './Tabs';
+import foliaIcon from '../../../../../build/icon.png';
 
 // src/components/modal/settings/kit/PageHeader.tsx
 // The head of a settings page: a row with its title and the close button, and under it the kit's
@@ -34,7 +35,10 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, contents, activeI
     return (
         <header className="shrink-0">
             <div className={`flex items-center justify-between gap-3 pl-4 pr-3 pt-4 md:pl-8 md:pr-4 md:pt-5${hasTabs || summary !== undefined ? '' : ' border-b border-[var(--st-line)] pb-3 md:pb-4'}`}>
-                <h2 className="min-w-0 truncate text-xl font-semibold leading-8 text-[color:var(--st-t1)]">{title}</h2>
+                <h2 className="flex min-w-0 items-center gap-2 text-xl font-semibold leading-8 text-[color:var(--st-t1)]">
+                    <img src={foliaIcon} alt="" aria-hidden className="h-7 w-7 shrink-0 rounded-[7px] object-contain md:h-8 md:w-8" />
+                    <span className="min-w-0 truncate">{title}</span>
+                </h2>
                 {showClose && (
                     <button
                         type="button"
