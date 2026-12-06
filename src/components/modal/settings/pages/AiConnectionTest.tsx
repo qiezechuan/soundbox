@@ -92,7 +92,7 @@ export const AiConnectionTestReply: React.FC<{ result: AiConnectionTestResult }>
             <div className="text-xs leading-[18px] text-[color:var(--st-t2)]">{metaParts.join(' · ')}</div>
             {emptyMessage && <div className="text-xs leading-[18px] text-[color:var(--st-t2)]">{emptyMessage}</div>}
             {body ? (
-                <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--st-fill)] p-2 font-mono text-[11px] leading-relaxed text-[color:var(--st-t1)]">
+                <pre className="max-h-40 select-text overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--st-fill)] p-2 font-mono text-[11px] leading-relaxed text-[color:var(--st-t1)]">
                     {body}
                 </pre>
             ) : null}
