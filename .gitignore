@@ -130,6 +130,6 @@ dist/
 dist.pre-gateway/
 build/icon.iconset/
 temp-lrclib-e2e.ts
-manifest/fpk/ui/config_2*
+manifest/fpk/app/ui/config_2*
 # 带时间戳的备份副本（编辑器/打包工具产生）
 *_20[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9].*

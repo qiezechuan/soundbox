@@ -115,7 +115,7 @@ function resolveGatewaySocketPath() {
 const GATEWAY_SOCKET_PATH = resolveGatewaySocketPath();
 
 /**
- * 网关对外暴露的前缀，必须和 manifest/fpk/ui/config 里的 gatewayPrefix 一致。
+ * 网关对外暴露的前缀，必须和 manifest/fpk/app/ui/config 里的 gatewayPrefix 一致。
  * 经网关访问时页面地址是 /app/soundbox/...，服务端把这段前缀摘掉再走自己的路由。
  */
 const GATEWAY_PREFIX = (() => {

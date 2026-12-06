@@ -48,13 +48,17 @@ chmod 755 "$STAGE"/cmd/*
 [ -f "$STAGE/target/dist/index.html" ] && ok "app.tgz 内有 dist/index.html" || bad "缺 dist/index.html"
 [ -f "$STAGE/target/server/nas-server.mjs" ] && ok "app.tgz 内有 server/nas-server.mjs" || bad "缺 nas-server.mjs"
 
-# --- 桌面图标链路：manifest 声明 → 壳里 ui/ → app 内 ui/ → 入口与图标文件 ----------
-UIDIR="$(sed -n 's|^desktop_uidir=||p' "$STAGE/shell/manifest")"
-LAUNCHNAME="$(sed -n 's|^desktop_applaunchname=||p' "$STAGE/shell/manifest")"
+# --- 桌面图标链路：manifest 声明 → app.tgz 内 ui/ → 安装目录 ui/ → 入口与图标文件 ----
+# fnpack 会把 manifest 重排成「key<空格>=<空格>value」，取值必须容忍空格。
+UIDIR="$(sed -n 's|^desktop_uidir[[:space:]]*=[[:space:]]*||p' "$STAGE/shell/manifest" | tr -d '[:space:]')"
+LAUNCHNAME="$(sed -n 's|^desktop_applaunchname[[:space:]]*=[[:space:]]*||p' "$STAGE/shell/manifest" | tr -d '[:space:]')"
 { [ "$UIDIR" = "ui" ] && [ "$LAUNCHNAME" = "soundbox.Application" ]; } \
     && ok "manifest 声明 desktop_uidir=${UIDIR} / desktop_applaunchname=${LAUNCHNAME}" \
     || bad "manifest 桌面入口声明异常（uidir=${UIDIR}, launch=${LAUNCHNAME}）"
-[ -f "$STAGE/shell/${UIDIR}/config" ] && ok "fpk 壳内有 ${UIDIR}/config" || bad "fpk 壳内缺 ${UIDIR}/config"
+# 官方目录树：桌面入口在 app/ui，由 fnpack 打进 app.tgz，安装后落在 TRIM_APPDEST/ui；
+# fpk 壳里不再有 ui/。
+tar -tzf "$STAGE/shell/app.tgz" | grep -q "^ui/config$" \
+    && ok "app.tgz 内有 ui/config（官方 app/ui 结构）" || bad "app.tgz 内缺 ui/config"
 [ -f "$STAGE/target/${UIDIR}/config" ] && ok "安装目录内有 ${UIDIR}/config（桌面入口基准）" || bad "安装目录缺 ${UIDIR}/config（装完桌面不会有图标）"
 grep -q "\"${LAUNCHNAME}\"" "$STAGE/target/${UIDIR}/config" 2>/dev/null \
     && ok "入口名与 manifest 一致" || bad "ui/config 里找不到入口 ${LAUNCHNAME}"
