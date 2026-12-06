@@ -8,6 +8,7 @@
 // 只有在后端注入了 window.__NAS_MUSIC__（见 nas-server 的 index.html 注入）时才启用；
 // 普通网页部署（原项目的浏览器文件夹导入）保持原样。
 
+import { syncInstallIdentity } from './installIdentityService';
 import type { LocalLibrarySnapshot, LocalLibrarySnapshotNode, LocalSong } from '../types';
 import { deleteLocalSongs, getLocalSongs, saveLocalSongs } from './db';
 
@@ -67,7 +68,10 @@ declare global {
     }
 }
 
-const API_BASE = `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/nas/api`;
+const API_BASE = (
+    (typeof window !== 'undefined' ? window.__NAS_MUSIC__?.apiBase : undefined)
+    || `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/nas/api`
+).replace(/\/+$/, '');
 
 const coverUrlByAssetId = new Map<string, string>();
 let nasSnapshots: LocalLibrarySnapshot[] | null = null;
@@ -263,12 +267,12 @@ const attachLyrics = async (songs: LocalSong[], payloads: NasSongPayload[]) => {
 };
 
 /** 清掉原浏览器文件夹导入留下的旧记录（只动曲库索引，不碰任何音频文件）。 */
-const pruneLegacySongs = async () => {
+const pruneStaleSongs = async (keepIds: Set<string>) => {
     const songs = await getLocalSongs();
-    const legacyIds = songs.filter(song => !song.id.startsWith('nas-')).map(song => song.id);
-    if (legacyIds.length) {
-        await deleteLocalSongs(legacyIds);
-        console.log(`[NasLibrary] 已清理 ${legacyIds.length} 条旧曲库记录`);
+    const staleIds = songs.filter(song => !keepIds.has(song.id)).map(song => song.id);
+    if (staleIds.length) {
+        await deleteLocalSongs(staleIds);
+        console.log(`[NasLibrary] 已清理 ${staleIds.length} 条失效曲库记录`);
     }
 };
 
@@ -286,7 +290,8 @@ const applyLibrary = async (data: NasLibraryResponse) => {
     const songs = data.songs.map(payload => toLocalSong(payload, rootName, addedAt));
     nasSnapshots = buildSnapshots(data.songs, rootName, data.scannedAt || Date.now());
 
-    await pruneLegacySongs();
+    // 切根或删歌后旧记录会留下「幽灵歌曲」：播放时 404、封面空。按本次快照 id 全量对齐。
+    await pruneStaleSongs(new Set(songs.map(song => song.id)));
     for (let index = 0; index < songs.length; index += 500) {
         await saveLocalSongs(songs.slice(index, index + 500));
     }
@@ -304,6 +309,8 @@ export const initNasLibrary = (): Promise<void> => {
     if (loadPromise) return loadPromise;
     loadPromise = (async () => {
         try {
+            // 先判「是不是重装过」：重装后上一份浏览器曲库与歌单要清掉，才不会出现「删了数据又还在」
+            await syncInstallIdentity();
             const response = await fetch(`${API_BASE}/library`);
             if (!response.ok) throw new Error(`曲库接口返回 ${response.status}`);
             await applyLibrary(await response.json() as NasLibraryResponse);
@@ -317,5 +324,112 @@ export const initNasLibrary = (): Promise<void> => {
 
 /** NAS 模式下由后端决定曲库内容，界面上的“重新扫描”直接触发后端重扫。 */
 export const rescanNasLibrary = async (): Promise<void> => {
-    await reloadNasLibrary();
+    if (!isNasLibraryMode()) return;
+    // 面板模式的「刷新」：先让后端真的重扫，再等它扫完把新曲库灌进索引。
+    // 只发一次 /library?force=1 不行——那个接口立即返回扫描前的旧快照，界面就看不到新歌。
+    await fetch(`${API_BASE}/rescan`, { method: 'POST' }).catch(() => undefined);
+    await pollNasLibraryUntilScanned({ waitForStart: true });
+};
+
+// ---------------------------------------------------------------------------
+// 目录浏览与曲库根目录切换（「选择音乐目录」弹窗，参考飞牛音乐的音乐文件夹设置）
+// ---------------------------------------------------------------------------
+
+export interface NasDirectoryEntry {
+    name: string;
+    path: string;
+    /** 该目录下直接放着几首音频：列表里用来把有歌的目录排前面。 */
+    audioCount: number;
+}
+
+export interface NasDirectoryListing {
+    /** 当前列出的目录；空串表示还没有进入任何根（先让用户挑起始位置）。 */
+    path: string;
+    /** 上一级；null 表示已经到了可浏览范围的顶端。 */
+    parent: string | null;
+    entries: NasDirectoryEntry[];
+    roots: NasDirectoryEntry[];
+    /** 后端当前使用的曲库根目录。 */
+    root: string;
+}
+
+export type NasDirectoryErrorCode = 'forbidden' | 'missing' | 'failed';
+
+/** 目录接口的失败原因：UI 据此给出「先去授权这个文件夹」之类的提示。 */
+export class NasDirectoryError extends Error {
+    code: NasDirectoryErrorCode;
+
+    constructor(code: NasDirectoryErrorCode, message: string) {
+        super(message);
+        this.name = 'NasDirectoryError';
+        this.code = code;
+    }
+}
+
+const directoryErrorOf = (status: number): NasDirectoryError => {
+    if (status === 403) return new NasDirectoryError('forbidden', '文件夹没有读取权限，请先在「应用设置 → 可访问文件」里授权');
+    if (status === 404) return new NasDirectoryError('missing', '文件夹不存在或已被移除');
+    return new NasDirectoryError('failed', '读取文件夹失败，请稍后重试');
+};
+
+/** 列出可浏览的目录（只列子文件夹）。不传 path 时先回起始位置。 */
+export const listNasDirectories = async (dirPath?: string): Promise<NasDirectoryListing> => {
+    const query = dirPath ? `?path=${encodeURIComponent(dirPath)}` : '';
+    const response = await fetch(`${API_BASE}/fs/list${query}`);
+    if (!response.ok) throw directoryErrorOf(response.status);
+    const data = await response.json() as Partial<NasDirectoryListing>;
+    return {
+        path: data.path || '',
+        parent: data.parent ?? null,
+        entries: Array.isArray(data.entries) ? data.entries : [],
+        roots: Array.isArray(data.roots) ? data.roots : [],
+        root: data.root || '',
+    };
+};
+
+export interface NasRootSwitchResult {
+    root: string;
+    rootName: string;
+    /** 是否写进了应用配置（写进去重启后仍生效）。 */
+    saved: boolean;
+}
+
+/** 切换曲库根目录；后端会清缓存并重新扫描，这里随后轮询到扫描结束再刷新曲库。 */
+export const switchNasLibraryRoot = async (rootPath: string): Promise<NasRootSwitchResult> => {
+    const response = await fetch(`${API_BASE}/library/root`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: rootPath }),
+    });
+    if (!response.ok) throw directoryErrorOf(response.status);
+    const data = await response.json() as Partial<NasRootSwitchResult>;
+    if (!data.root || !data.rootName) throw new NasDirectoryError('failed', '切换音乐目录失败');
+    void pollNasLibraryUntilScanned();
+    return { root: data.root, rootName: data.rootName, saved: Boolean(data.saved) };
+};
+
+/** 切根后重扫可能很久：轮询到扫描结束再把新曲库灌进本地索引（不阻塞调用方）。 */
+const pollNasLibraryUntilScanned = async (options?: { waitForStart?: boolean }) => {
+    const deadline = Date.now() + 10 * 60 * 1000;
+    // 首轮要确认扫描真的开始了：/library 在扫描未置位时立刻返回旧快照，把它当结果就等于没刷新。
+    // 但扫描也可能在两次探测之间就跑完，所以只给「等它开始」15 秒，超时以当时的结果为准。
+    const startDeadline = Date.now() + 15 * 1000;
+    let sawScanning = options?.waitForStart !== true;
+    while (Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, sawScanning ? 2000 : 500));
+        try {
+            const response = await fetch(`${API_BASE}/library`);
+            if (!response.ok) continue;
+            const data = await response.json() as NasLibraryResponse & { scanning?: boolean };
+            if (data.scanning) {
+                sawScanning = true;
+                continue;
+            }
+            if (!sawScanning && Date.now() < startDeadline) continue;
+            await applyLibrary(data);
+            return;
+        } catch {
+            // 后端还在扫描或暂时不可达：继续等
+        }
+    }
 };
