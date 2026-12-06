@@ -2208,6 +2208,18 @@ export default {
     "normal": "normal",
     "chaotic": "chaotic"
   },
+
+  "support": {
+    "groupTitle": "Support the project",
+    "headline": "Buy the author a coffee",
+    "scanHint": "Scan with WeChat or Alipay, any amount",
+    "note": "Soundbox is free: no membership, no ads. Supporting is entirely voluntary and takes no feature away; the money only pays for the servers and the bandwidth of the music libraries.",
+    "qrAlt": "Support QR code",
+    "thanks": "Thank you to everyone listening here.",
+    "starGroupTitle": "Other ways to help",
+    "starLabel": "Star the project",
+    "starHint": "Costs nothing, helps a lot"
+  },
   "help": {
     "title": "Help",
     "navigation": "Navigation",
@@ -2497,6 +2509,7 @@ export default {
     "settingsPageGraphics": "Motion & performance",
     "settingsPageMods": "Mods",
     "settingsPageDeveloper": "Developer",
+    "settingsPageSupport": "Support us",
     "settingsHeadingTheme": "Theme",
     "settingsHeadingSongTheme": "Song themes",
     "settingsHeadingView": "View",

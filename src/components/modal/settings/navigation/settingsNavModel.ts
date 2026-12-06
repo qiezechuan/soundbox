@@ -1,4 +1,4 @@
-import { Boxes, Contrast, Database, Gauge, Keyboard, LayoutGrid, Link2, Monitor, MonitorPlay, PictureInPicture2, PlayCircle, SlidersHorizontal, Sparkles, Terminal, TextAlignStart, UserRound, type LucideIcon } from 'lucide-react';
+import { Boxes, Contrast, Database, Gauge, Heart, Keyboard, LayoutGrid, Link2, Monitor, MonitorPlay, PictureInPicture2, PlayCircle, SlidersHorizontal, Sparkles, Terminal, TextAlignStart, UserRound, type LucideIcon } from 'lucide-react';
 // src/components/modal/settings/navigation/settingsNavModel.ts
 // Single source of truth for the settings categories: their order in the side list, their grouping,
 // icons and names. A category is cut by what the listener is looking at or doing, so each page holds
@@ -20,7 +20,8 @@ export type SettingsSectionId =
     | 'desktop'
     | 'remote'
     | 'mods'
-    | 'developer';
+    | 'developer'
+    | 'support';
 
 export interface SettingsNavItem {
     id: SettingsSectionId;
@@ -94,6 +95,9 @@ export const SETTINGS_NAV_GROUP_SPECS: GroupSpec[] = [
             // The loader only exists in the desktop main process; on web there is nothing to switch on.
             { id: 'mods', icon: Boxes, labelKey: 'options.settingsPageMods', electronOnly: true },
             { id: 'developer', icon: Terminal, labelKey: 'options.settingsPageDeveloper' },
+            // 「赞赏支持」放在最后：它跟其它类别一样是一页设置，但落在侧栏最下面、紧挨着「帮助」，
+            // 正好是用户找「这个软件是谁做的、我能不能表示一下」时会去看的地方。
+            { id: 'support', icon: Heart, labelKey: 'options.settingsPageSupport' },
         ],
     },
 ];
