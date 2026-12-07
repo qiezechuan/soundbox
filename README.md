@@ -55,14 +55,19 @@
 ## 界面截图
 
 <p align="center">
-  <img src="./img/screens/nowplaying.jpg" alt="正在播放" width="420" />
+  <img src="./img/screens/ui-artist-album.jpg" alt="歌手与专辑" width="100%" />
 </p>
-<p align="center"><sub>正在播放 · 封面、进度与歌词同屏</sub></p>
 
-<p align="center">
-  <img src="./img/screens/library.jpg" alt="曲库列表" width="100%" />
-</p>
-<p align="center"><sub>曲库 · 按专辑 / 艺人 / 文件夹浏览</sub></p>
+<table>
+  <tr>
+    <td width="50%"><img src="./img/screens/ui-cover-grid.jpg" alt="封面网格" /></td>
+    <td width="50%"><img src="./img/screens/ui-lyrics-scroll.jpg" alt="逐句滚动歌词" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="./img/screens/ui-lyrics-style.jpg" alt="歌词样式切换" /></td>
+    <td width="50%"><img src="./img/screens/ui-theme-layout.jpg" alt="配色与布局" /></td>
+  </tr>
+</table>
 
 ---
 
