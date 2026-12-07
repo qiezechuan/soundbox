@@ -1,11 +1,13 @@
 appname=soundbox
 version=0.0.0
 display_name=音舱
-desc=<strong>音舱</strong> 是一款为 NAS 打造的本地曲库音乐播放器，直接读取你自己的音乐目录。<br/>不拼接、不代理任何在线音源，曲目元数据、专辑封面、歌词与播放列表全部保存在你自己的 NAS 上。<br/>支持专辑封面墙、歌词滚动、文件夹浏览、自建歌单与后台播放，浏览器与手机均可访问。<br/>账号体系与听歌数据完全本地化，无需注册任何第三方账号，离线可用，隐私可控。
+desc=<strong>音舱</strong> —— 打造与你品味同频的专属音乐库。<br/>1. 直接读取 NAS 里的音乐目录，不拼接、不代理任何在线音源，元数据、封面、歌词与歌单全部留在你自己的盘上。<br/>2. 专辑封面墙、文件夹浏览、自建歌单、后台播放，浏览器与手机端都能用。<br/>3. 歌词内置 19 种动画样式与 6 种背景自由组合，字体、字号、字重随意调，另配罗马音与翻译副字幕。<br/>4. 逐字点亮、逐句跟随，时间轴可手动校准，歌词全屏沉浸查看。<br/>5. 账号体系与听歌数据完全本地化，无需注册任何第三方账号，离线可用，隐私可控。
 source=thirdparty
 platform=all
 maintainer=qiezechuan
 maintainer_url=https://github.com/qiezechuan/soundbox
+distributor=郄泽川
+distributor_url=https://space.bilibili.com/85502871
 os_min_version=1.2.0701
 install_dep_apps=nodejs_v24
 micro_app=true
