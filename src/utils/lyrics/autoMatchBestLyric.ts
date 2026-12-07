@@ -386,6 +386,22 @@ async function matchUnderArtist(
         return null;
     };
 
+    // 按歌名与歌手直接搜 AMLL DB：搜索结果自带的平台 id 就能取词，和手动匹配窗口走的是同一条路。
+    const tryAmllDbSearch = async (): Promise<AutoMatchBestLyricMatch | null> => {
+        const access = getLyricSourceAccess('amll');
+        const songs = (await withTimeout(
+            access.search(searchQuery, AUTO_MATCH_SEARCH_LIMIT, targetSong),
+            PROVIDER_SEARCH_TIMEOUT_MS * 2,
+            'AMLLDB search',
+            [],
+        )) ?? [];
+        const song = selectBestCandidate('amll', songs, targetSong);
+        if (!song) {
+            return null;
+        }
+        return await tryAmllDbCandidate(song.amllDbPlatform === 'qq' ? 'qq' : 'ncm', song);
+    };
+
     // AMLL DB uses NetEase and QQ song IDs: try the metadata-selected candidate first.
     // The NetEase candidate follows when available.
     const tryAmllDb = async (): Promise<AutoMatchBestLyricResult> => {
@@ -404,7 +420,17 @@ async function matchUnderArtist(
 
         const neteaseCandidate = await getBestCandidate('netease');
         if (!neteaseCandidate) {
-            console.log('[autoMatchBestLyric] Skipping AMLLDB auto probe because no reliable NetEase candidate id was found.');
+            // 没有平台的候选 id 时，直接问 AMLL DB 自己的搜索：它给的候选带着歌词所属平台的 id，
+            // 不必先有平台搜索结果（本包没有在线平台源，这条路是 AMLL DB 的唯一入口）。
+            console.log('[autoMatchBestLyric] No NetEase candidate id; searching AMLLDB by the song itself.');
+            const searched = await tryAmllDbSearch();
+            if (searched) {
+                if (searched.lyrics.isWordByWord) {
+                    return searched;
+                }
+                lineByLineFallback ??= searched;
+            }
+            console.log('[autoMatchBestLyric] AMLLDB search found no usable lyric; continuing with the next source.');
             return null;
         }
 
