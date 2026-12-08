@@ -75,7 +75,7 @@ export const SETTINGS_NAV_GROUP_SPECS: GroupSpec[] = [
         labelKey: 'options.settingsGroupApp',
         sections: [
             { id: 'general', icon: SlidersHorizontal, labelKey: 'options.settingsPageGeneral' },
-            // 音舱的账号页：改密码、退出登录、管理员管人。只有音舱后端在跑时才有内容（没有账号体系时整页空着不影响其它设置）。
+            // 音悦的账号页：改密码、退出登录、管理员管人。只有音悦后端在跑时才有内容（没有账号体系时整页空着不影响其它设置）。
             { id: 'account', icon: UserRound, labelKey: 'auth.account.navLabel' },
             { id: 'interaction', icon: Keyboard, labelKey: 'options.settingsPageInteraction' },
             { id: 'integration', icon: Link2, labelKey: 'options.settingsPageIntegration' },

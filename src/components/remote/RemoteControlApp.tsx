@@ -41,7 +41,7 @@ import './remote.css';
 // the song and the line on the right. The queue key grows the window down or up, wherever the
 // screen has room, to show the play queue. This file holds the window's state and puts the parts together.
 
-const REMOTE_CONTROL_DOCUMENT_TITLE = '音舱 遥控';
+const REMOTE_CONTROL_DOCUMENT_TITLE = '音悦 遥控';
 const REMOTE_BACKGROUND_MODE_STORAGE_KEY = 'remote_background_mode';
 /** What the pointer lit stays lit this long after the pointer leaves. */
 const LIT_LINGER_MS = 800;

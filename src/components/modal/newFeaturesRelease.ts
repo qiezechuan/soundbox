@@ -17,7 +17,7 @@ type NewFeaturesRelease = {
 };
 
 // Defines the current release's cards; their localized text lives under i18nKey in every locale.
-// 「我的音舱」定制版：这里写的是本仓自己的功能更新，不再沿用上游 Folia Web 的更新内容。
+// 「我的音悦」定制版：这里写的是本仓自己的功能更新，不再沿用上游 Folia Web 的更新内容。
 export const NEW_FEATURES_RELEASE: NewFeaturesRelease = {
     i18nKey: 'releaseNotes.v0_7_29',
     features: [

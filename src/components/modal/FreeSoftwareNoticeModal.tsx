@@ -8,7 +8,7 @@ import { openOutsideLink } from '../../utils/system/outsideLink';
 // src/components/modal/FreeSoftwareNoticeModal.tsx
 // 首次启动的免费软件声明。
 //
-// 为什么会有一个弹窗：音舱是免费的，但它是从第三方渠道流出去的，有人拿它卖钱。装好第一次
+// 为什么会有一个弹窗：音悦是免费的，但它是从第三方渠道流出去的，有人拿它卖钱。装好第一次
 // 打开时把这件事说清楚，比让人在别处看到「付费版」再来问便宜得多。
 //
 // 只弹一次（按安装计，不按版本）：写 localStorage 标记，见 useStartupExperienceGate。
@@ -44,11 +44,11 @@ const FreeSoftwareNoticeModal: React.FC<FreeSoftwareNoticeModalProps> = ({ isOpe
             isOpen={isOpen}
             onClose={onClose}
             isDaylight={isDaylight}
-            title={t('freeSoftwareNotice.title', '音舱是免费软件')}
+            title={t('freeSoftwareNotice.title', '音悦是免费软件')}
             size="m"
         >
             <div className={`space-y-3 text-sm leading-6 ${textSecondary}`}>
-                <p>{t('freeSoftwareNotice.freeForever', '音舱完全免费，所有功能对所有人开放。')}</p>
+                <p>{t('freeSoftwareNotice.freeForever', '音悦完全免费，所有功能对所有人开放。')}</p>
                 <p>
                     {t('freeSoftwareNotice.noPaidTier', '官方没有付费会员、激活码或「解锁版」，也永远不会向您收取任何费用。')}
                 </p>

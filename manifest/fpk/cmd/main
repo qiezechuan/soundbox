@@ -34,7 +34,7 @@ user_visible_error() {
 
 # 解析实际使用的音乐目录：
 #   1) etc/soundbox.conf 里用户配置的 MUSIC_ROOT
-#   2) 用户已在应用设置里授权给音舱的目录（TRIM_DATA_ACCESSIBLE_PATHS，':' 分隔）
+#   2) 用户已在应用设置里授权给音悦的目录（TRIM_DATA_ACCESSIBLE_PATHS，':' 分隔）
 #   3) 兜底默认值
 # run-as=package 时应用用户对 NAS 上的个人目录默认没有读权限，必须由用户在应用设置里授权，
 # 授权后的路径会出现在 TRIM_DATA_ACCESSIBLE_PATHS 里，这里据此做一次自动纠偏。
@@ -45,7 +45,7 @@ has_audio() {
 
 resolve_music_root() {
     local configured="$1"
-    # 用户在「应用设置 → 可访问文件」里授权给音舱的目录，平台以 ':' 分隔注入。
+    # 用户在「应用设置 → 可访问文件」里授权给音悦的目录，平台以 ':' 分隔注入。
     # 这份授权列表是权限的硬边界：不在列表里的目录，soundbox 用户根本读不到，
     # 所以只要配置目录落在授权范围之外，就必须让位给授权目录，否则应用一起来就读不了曲库。
     local accessible="${TRIM_DATA_ACCESSIBLE_PATHS:-${TRIM_DATA_SHARE_PATHS:-}}"
@@ -261,18 +261,18 @@ do_start() {
     # 端口被别的程序占着就不硬起：先把人话原因交给应用中心，避免 node 起来后
     # 静默 EADDRINUSE、页面却打不开。pid 文件丢了但端口上就是我们自己的情况，按已在运行处理。
     if health_ok; then
-        log "端口 ${PORT} 上已有音舱在响应，视为已在运行（pid 文件缺失）"
+        log "端口 ${PORT} 上已有音悦在响应，视为已在运行（pid 文件缺失）"
         return 0
     fi
     if port_busy "$PORT"; then
-        user_visible_error "端口 ${PORT} 已被其他程序占用，请在应用设置里换一个端口（建议在 1024-65535 之间选一个未被使用的端口）后重启音舱"
+        user_visible_error "端口 ${PORT} 已被其他程序占用，请在应用设置里换一个端口（建议在 1024-65535 之间选一个未被使用的端口）后重启音悦"
         return 1
     fi
 
     local node_bin
     node_bin="$(find_node)"
     if [ -z "$node_bin" ]; then
-        user_visible_error "未找到 Node 运行时（需要 nodejs_v24），无法启动音舱"
+        user_visible_error "未找到 Node 运行时（需要 nodejs_v24），无法启动音悦"
         return 1
     fi
 
@@ -289,7 +289,7 @@ do_start() {
     if [ ! -d "$music_root" ]; then
         user_visible_error "音乐目录不存在：${music_root}，请到应用设置里改成 NAS 上真实存在的目录"
     elif [ ! -r "$music_root" ]; then
-        user_visible_error "音乐目录没有读取权限：${music_root}，请到应用设置里给音舱授权该文件夹"
+        user_visible_error "音乐目录没有读取权限：${music_root}，请到应用设置里给音悦授权该文件夹"
     fi
 
     log "启动 node=${node_bin} 端口=${PORT} 音乐目录=${music_roots}"
@@ -320,7 +320,7 @@ do_start() {
             return 0
         fi
         if ! is_running; then
-            user_visible_error "音舱进程启动后立即退出，请查看日志 ${LOG_FILE}"
+            user_visible_error "音悦进程启动后立即退出，请查看日志 ${LOG_FILE}"
             tail -n 20 "$LOG_FILE" 2>/dev/null
             return 1
         fi

@@ -1,15 +1,15 @@
-# soundbox · 音舱
+# soundbox · 音悦
 
 **装在飞牛 fnOS 上的本地音乐库播放器** —— 扫描你 NAS 上的音乐目录，就地播放。不联网、不上传、不碰任何音乐平台接口。
 
 <p>
-  <img alt="license" src="https://img.shields.io/github/license/qiezechuan/soundbox?color=blue">
+  <img alt="license" src="https://img.shields.io/github/license/qiezechuan/Yinyue?color=blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-%E9%A3%9E%E7%89%9B%20fnOS-2ea44f">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D24-339933?logo=node.js&logoColor=white">
-  <img alt="stars" src="https://img.shields.io/github/stars/qiezechuan/soundbox?style=social">
+  <img alt="stars" src="https://img.shields.io/github/stars/qiezechuan/Yinyue?style=social">
 </p>
 
-<img src="./img/screens/hero-lyrics.jpg" alt="音舱 · 歌词界面" width="100%" />
+<img src="./img/screens/hero-lyrics.jpg" alt="音悦 · 歌词界面" width="100%" />
 
 > 本项目基于 [folia-ce/folia-web](https://github.com/folia-ce/folia-web)（AGPL-3.0）派生，已按「纯本地曲库」定位做大幅裁剪。详见 [NOTICE.md](./NOTICE.md)。
 
@@ -213,8 +213,8 @@ bash manifest/build-fpk.sh
 1. 飞牛应用中心 → **手动安装** → 选 `soundbox.fpk`
 2. 应用中心会按 manifest 的 `install_dep_apps=nodejs_v24` 自动装好 Node 运行时
 3. 向导只让你确认 Web 端口（默认 `8099`）；音乐目录不在向导里填，装好后到
-   **系统设置 → 应用 → 音舱 → 应用设置 → 可访问文件 → ＋添加** 点选音乐文件夹，
-   音舱会自动识别并扫描
+   **系统设置 → 应用 → 音悦 → 应用设置 → 可访问文件 → ＋添加** 点选音乐文件夹，
+   音悦会自动识别并扫描
 
 装好后可在应用设置里改目录，改完自动重启并重扫；面板模式下也可直接在应用内浏览目录树选择音乐文件夹。
 
@@ -268,7 +268,7 @@ npm run bump:version -- patch --dry-run   # 只看会改哪些文件，不写盘
 
 [AGPL-3.0](./LICENSE)。派生自 folia-web，保留原作者版权声明，修改内容见 [NOTICE.md](./NOTICE.md)。
 
-依据 AGPL-3.0 第 13 条，任何通过网络使用本应用的用户都有权获取其完整源代码：<https://github.com/qiezechuan/soundbox>
+依据 AGPL-3.0 第 13 条，任何通过网络使用本应用的用户都有权获取其完整源代码：<https://github.com/qiezechuan/Yinyue>
 
 ## 赞赏支持
 

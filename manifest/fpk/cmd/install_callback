@@ -39,7 +39,7 @@ authorized_root() {
     printf '%s' ""
 }
 
-# 面板里当前授权给音舱、且读得到的目录（每行一个）：装好即生效，多授权几个就合并成一个曲库
+# 面板里当前授权给音悦、且读得到的目录（每行一个）：装好即生效，多授权几个就合并成一个曲库
 list_auth_roots() {
     local p="" old_ifs="$IFS"
     IFS=':'
@@ -160,10 +160,10 @@ port_busy() {
     return 1
 }
 
-# 重装/升级时音舱自身可能还占着这个端口，那是自己，不能拦
+# 重装/升级时音悦自身可能还占着这个端口，那是自己，不能拦
 PID_PATH="${PKG_VAR}/${APPNAME}.pid"
 if [ -f "$PID_PATH" ] && kill -0 "$(cat "$PID_PATH" 2>/dev/null)" 2>/dev/null; then
-    log "音舱正在运行（pid $(cat "$PID_PATH")），端口 ${PORT_VALUE} 跳过占用检测"
+    log "音悦正在运行（pid $(cat "$PID_PATH")），端口 ${PORT_VALUE} 跳过占用检测"
 elif port_busy "$PORT_VALUE"; then
     PORT_MSG="端口 ${PORT_VALUE} 已被其他程序占用，请返回上一步换一个端口再安装（建议在 1024-65535 之间选一个未被使用的端口）"
     log "$PORT_MSG"

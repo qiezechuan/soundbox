@@ -1,5 +1,5 @@
 // src/services/auth/authClient.ts
-// 音舱账号体系的前端 HTTP 客户端（对应 server/auth/router.mjs 的 /nas/api/auth/*）。
+// 音悦账号体系的前端 HTTP 客户端（对应 server/auth/router.mjs 的 /nas/api/auth/*）。
 //
 // 三条约定：
 //   1. 一律 credentials: 'include' —— 会话是 HttpOnly Cookie，<audio> / <img> 直连的资源只能靠它。
@@ -94,7 +94,7 @@ const resolveAuthBase = (): string => {
     return `${base.replace(/\/+$/, '')}/nas/api`;
 };
 
-/** 账号体系只在音舱后端（注入 window.__NAS_MUSIC__）下启用。 */
+/** 账号体系只在音悦后端（注入 window.__NAS_MUSIC__）下启用。 */
 export const isAccountAuthEnabled = (): boolean => (
     typeof window !== 'undefined' && Boolean(window.__NAS_MUSIC__)
 );
