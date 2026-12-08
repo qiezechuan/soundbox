@@ -233,12 +233,40 @@ health_ok() {
     curl -fsS --max-time 2 "http://127.0.0.1:${PORT}${URL_PREFIX}/nas/api/health" >/dev/null 2>&1
 }
 
+# 端口是否已被别的程序监听（LISTEN）：
+#   1) 优先读内核表 /proc/net/tcp{,6}，LISTEN 态 st=0A，本地地址末 4 位十六进制即端口；
+#   2) 读不到时退回 ss -ltn。
+# 只做只读判断，不 kill、不改系统任何配置。
+port_busy() {
+    local port="$1" hex="" f=""
+    hex="$(printf '%04X' "$port" 2>/dev/null)" || return 1
+    for f in /proc/net/tcp /proc/net/tcp6; do
+        [ -r "$f" ] || continue
+        awk -v h=":${hex}" 'NR>1 && $4=="0A" { if (substr($2, length($2)-4)==h) found=1 } END { exit !found }' "$f" && return 0
+    done
+    if command -v ss >/dev/null 2>&1; then
+        ss -ltn 2>/dev/null | awk 'NR>1 { print $4 }' | grep -Eq "[:.]${port}$" && return 0
+    fi
+    return 1
+}
+
 do_start() {
     mkdir -p "$PKG_VAR" "$PKG_VAR/cache" "$PKG_ETC"
 
     if is_running; then
         log "已在运行（pid $(cat "$PID_FILE")）"
         return 0
+    fi
+
+    # 端口被别的程序占着就不硬起：先把人话原因交给应用中心，避免 node 起来后
+    # 静默 EADDRINUSE、页面却打不开。pid 文件丢了但端口上就是我们自己的情况，按已在运行处理。
+    if health_ok; then
+        log "端口 ${PORT} 上已有音舱在响应，视为已在运行（pid 文件缺失）"
+        return 0
+    fi
+    if port_busy "$PORT"; then
+        user_visible_error "端口 ${PORT} 已被其他程序占用，请在应用设置里换一个端口（建议在 1024-65535 之间选一个未被使用的端口）后重启音舱"
+        return 1
     fi
 
     local node_bin

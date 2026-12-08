@@ -141,6 +141,36 @@ if [ -f "$CONF_FILE" ]; then
 fi
 [ -n "$MUSIC_ROOTS_VALUE" ] || MUSIC_ROOTS_VALUE="$(printf '%s\n' "$(list_auth_roots)" | merge_roots "$MUSIC_ROOT_VALUE")"
 [ -n "$MUSIC_ROOTS_VALUE" ] || MUSIC_ROOTS_VALUE="$MUSIC_ROOT_VALUE"
+
+# ---------- 端口占用检测 ----------
+# manifest 里的 checkport=true 让平台在启动前查一次端口，但平台给的是通用提示；
+# 这里在落盘前自查一遍，命中就写 TRIM_TEMP_LOGFILE 并 exit 1，
+# 让应用中心把「端口已被占用」这条自定义文案显示在安装失败弹窗上。
+port_busy() {
+    local port="$1" hex="" f=""
+    hex="$(printf '%04X' "$port" 2>/dev/null)" || return 1
+    # 优先读内核表：LISTEN 态（st=0A）的本地地址末 4 位十六进制即端口
+    for f in /proc/net/tcp /proc/net/tcp6; do
+        [ -r "$f" ] || continue
+        awk -v h=":${hex}" 'NR>1 && $4=="0A" { if (substr($2, length($2)-4)==h) found=1 } END { exit !found }' "$f" && return 0
+    done
+    if command -v ss >/dev/null 2>&1; then
+        ss -ltn 2>/dev/null | awk 'NR>1 { print $4 }' | grep -Eq "[:.]${port}$" && return 0
+    fi
+    return 1
+}
+
+# 重装/升级时音舱自身可能还占着这个端口，那是自己，不能拦
+PID_PATH="${PKG_VAR}/${APPNAME}.pid"
+if [ -f "$PID_PATH" ] && kill -0 "$(cat "$PID_PATH" 2>/dev/null)" 2>/dev/null; then
+    log "音舱正在运行（pid $(cat "$PID_PATH")），端口 ${PORT_VALUE} 跳过占用检测"
+elif port_busy "$PORT_VALUE"; then
+    PORT_MSG="端口 ${PORT_VALUE} 已被其他程序占用，请返回上一步换一个端口再安装（建议在 1024-65535 之间选一个未被使用的端口）"
+    log "$PORT_MSG"
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && printf '%s\n' "$PORT_MSG" > "$TRIM_TEMP_LOGFILE" 2>/dev/null
+    exit 1
+fi
+
 cat > "$CONF_FILE" <<CONF
 MUSIC_ROOT=${MUSIC_ROOT_VALUE}
 MUSIC_ROOTS=${MUSIC_ROOTS_VALUE}

@@ -154,6 +154,29 @@ if [ "$primary" = "$old_root" ] && [ "$new_roots" = "$old_roots" ] && [ "$new_po
 fi
 
 mkdir -p "$PKG_ETC" "$PKG_VAR"
+
+# ---------- 端口占用检测 ----------
+# 只在「端口确实变了」时查：端口没变的话此刻监听的正是我们自己，查了必然误判。
+# 命中就不写盘、不重启，直接把人话原因交给设置页的保存弹窗。
+port_busy() {
+    local port="$1" hex="" f=""
+    hex="$(printf '%04X' "$port" 2>/dev/null)" || return 1
+    for f in /proc/net/tcp /proc/net/tcp6; do
+        [ -r "$f" ] || continue
+        awk -v h=":${hex}" 'NR>1 && $4=="0A" { if (substr($2, length($2)-4)==h) found=1 } END { exit !found }' "$f" && return 0
+    done
+    if command -v ss >/dev/null 2>&1; then
+        ss -ltn 2>/dev/null | awk 'NR>1 { print $4 }' | grep -Eq "[:.]${port}$" && return 0
+    fi
+    return 1
+}
+if [ "$new_port" != "$old_port" ] && port_busy "$new_port"; then
+    PORT_MSG="端口 ${new_port} 已被其他程序占用，请换一个端口再保存（建议在 1024-65535 之间选一个未被使用的端口）"
+    log "$PORT_MSG"
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && printf '%s\n' "$PORT_MSG" > "$TRIM_TEMP_LOGFILE" 2>/dev/null
+    exit 1
+fi
+
 cat > "$CONF_FILE" <<CONF
 MUSIC_ROOT=${primary}
 MUSIC_ROOTS=${new_roots}
