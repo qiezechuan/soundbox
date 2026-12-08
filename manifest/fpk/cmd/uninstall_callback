@@ -1,24 +1,46 @@
 #!/bin/bash
 # 卸载后：按卸载向导的选择处理应用数据
-#   wizard_data_action=keep   保留数据（曲库索引、缩略图缓存、播放统计、端口配置）
+#   wizard_data_action=keep   保留数据（曲库索引、缩略图缓存、播放统计、端口配置、安装身份）
 #   wizard_data_action=delete 删除应用数据（不可恢复）；音乐文件在共享目录里，不受影响
 APPNAME="soundbox"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
-PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
+# fnOS 实际注入的是 TRIM_PKGETC（如 /vol1/@appconf/soundbox），没有 TRIM_ETC。
+# 早前只读 TRIM_ETC，PKG_ETC 退化成 /var/apps/soundbox/etc 这个软链，
+# rm -rf 软链只删链接、不删目标内容 → 选「删除应用数据」后 conf 与 var 全都留着，
+# 重装后 install-id 不变、浏览器端不清库，用户看到的就是「上次的目录还在」。
+PKG_ETC="${TRIM_PKGETC:-${TRIM_ETC:-/var/apps/${APPNAME}/etc}}"
+PKG_HOME="${TRIM_PKGHOME:-/var/apps/${APPNAME}/home}"
+PKG_TMP="${TRIM_PKGTMP:-/var/apps/${APPNAME}/tmp}"
 
 log() { printf '[soundbox-uninstall] %s\n' "$*"; }
 
-# 只删系统交给我们的应用数据目录：变量为空、或路径不像 /var/apps/<app>/{var,etc} 时一律跳过
+# 软链要落到真实目录再删：/var/apps/<app>/{var,etc,home,tmp} 多半指向 /vol1/@app{data,conf,home,temp}
+resolve_target() {
+    local target="$1" real=""
+    if [ -L "$target" ]; then
+        real="$(readlink -f "$target" 2>/dev/null)"
+        [ -n "$real" ] || real="$(readlink "$target" 2>/dev/null)"
+        printf '%s' "$real"
+        return 0
+    fi
+    printf '%s' "$target"
+}
+
+# 只删系统交给我们的应用数据目录：变量为空、或路径不像应用数据目录时一律跳过
 safe_rm() {
-    target="$1"
+    local target
+    target="$(resolve_target "$1")"
     case "$target" in
-        ""|"/"|"/var"|"/var/apps"|"/vol1"|"/vol2"|"/vol3"|"/vol4"|"/vol5")
+        ""|"/"|"/var"|"/var/apps"|"/vol1"|"/vol2"|"/vol3"|"/vol4"|"/vol5"|\
+        "/vol1/@appdata"|"/vol1/@appconf"|"/vol1/@apphome"|"/vol1/@apptemp")
             log "拒绝删除可疑路径：$target"
             return 0
             ;;
     esac
     case "$target" in
-        /var/apps/*|/vol*/*/apps/*|/vol*/@appstore/*|/vol*/*/@appstore/*)
+        /var/apps/*|/vol*/*/apps/*|/vol*/@appstore/*|/vol*/*/@appstore/*|\
+        /vol*/@appdata/*|/vol*/@appconf/*|/vol*/@apphome/*|/vol*/@appmeta/*|/vol*/@apptemp/*|\
+        /vol*/*/@appdata/*|/vol*/*/@appconf/*|/vol*/*/@apphome/*|/vol*/*/@appmeta/*|/vol*/*/@apptemp/*)
             log "删除应用数据：$target"
             rm -rf "$target"
             ;;
@@ -28,10 +50,44 @@ safe_rm() {
     esac
 }
 
+# 平台可能在调用本回调前就把 /var/apps/<app> 整个摘掉了，此时上面的软链全都不存在，
+# resolve_target 只会拿到一个不存在的 /var/apps/... 路径，真实数据仍留在卷根的 @appdata 下。
+# 这里按卷兜底：只认 basename 恰好等于 APPNAME 的标准应用数据目录，且优先与 PKG_VAR 同卷。
+app_volume() {
+    local v=""
+    case "$1" in
+        /vol[0-9]*) v="$(printf '%s' "$1" | cut -d/ -f2)" ;;
+    esac
+    printf '%s' "$v"
+}
+
+purge_standard_dirs() {
+    local want_vol base cand cand_vol hit=""
+    want_vol="$(app_volume "$PKG_VAR")"
+    for base in "@appdata" "@appconf" "@apphome" "@appmeta" "@apptemp"; do
+        hit=""
+        for cand in /vol*/${base}/${APPNAME}; do
+            [ -d "$cand" ] || continue
+            cand_vol="$(app_volume "$cand")"
+            if [ -n "$want_vol" ] && [ "$cand_vol" != "$want_vol" ]; then
+                continue
+            fi
+            safe_rm "$cand"
+            hit="$cand"
+        done
+        if [ -z "$hit" ] && [ -z "$want_vol" ]; then
+            continue
+        fi
+    done
+}
+
 case "${wizard_data_action:-keep}" in
     delete)
         safe_rm "$PKG_VAR"
         safe_rm "$PKG_ETC"
+        safe_rm "$PKG_HOME"
+        safe_rm "$PKG_TMP"
+        purge_standard_dirs
         ;;
     keep|*)
         log "保留应用数据：$PKG_VAR"

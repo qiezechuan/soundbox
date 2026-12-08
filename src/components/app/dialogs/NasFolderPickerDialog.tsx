@@ -53,7 +53,9 @@ const NasFolderPickerDialog: React.FC = () => {
         let cancelled = false;
         listNasDirectories()
             .then((next) => {
-                if (!cancelled && next.root) setTarget(next.root);
+                // 只有一个授权目录时才自动落进去看内容；多个授权目录时停在起始视图，
+                // 因为起始视图列出的就是全部已授权文件夹（它们已经合并成一个曲库了）。
+                if (!cancelled && next.root && next.roots.length <= 1) setTarget(next.root);
             })
             .catch(() => {});
         return () => {
@@ -85,6 +87,10 @@ const NasFolderPickerDialog: React.FC = () => {
 
     const close = () => closeNasFolderPicker(null);
     const currentPath = listing?.path || '';
+    // 平台一个文件夹都没授权：这不是权限错误，是还没配置，界面要给的是「去哪配」而不是「重试」
+    const needsAuth = Boolean(listing?.needsAuth);
+    // 已授权给音舱的全部文件夹：多个时会合并扫成一个曲库，这里只作为浏览入口
+    const authRoots = listing?.roots ?? [];
     const parent = listing?.parent ?? null;
 
     return (
@@ -103,6 +109,11 @@ const NasFolderPickerDialog: React.FC = () => {
                         variant="primary"
                         disabled={!currentPath}
                         onClick={() => closeNasFolderPicker(currentPath)}
+                        title={currentPath
+                            ? undefined
+                            : needsAuth
+                                ? t('localMusic.nasFolderNeedsAuth')
+                                : t('localMusic.nasFolderMerged', { count: authRoots.length })}
                     >
                         {t('localMusic.nasFolderUse')}
                     </SheetButton>
@@ -110,6 +121,30 @@ const NasFolderPickerDialog: React.FC = () => {
             )}
         >
             <div className="flex h-[360px] flex-col">
+                {authRoots.length > 1 && (
+                    <div className="mb-2 shrink-0">
+                        <div className="mb-1 text-[11px] text-zinc-500">{t('localMusic.nasFolderAuthored')}</div>
+                        <div className="st-scroll flex gap-1.5 overflow-x-auto pb-1">
+                            {authRoots.map(rootEntry => (
+                                <button
+                                    key={rootEntry.path}
+                                    type="button"
+                                    onClick={() => setTarget(rootEntry.path)}
+                                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                                        currentPath === rootEntry.path
+                                            ? 'border-white/25 bg-white/10 text-zinc-100'
+                                            : 'border-white/10 text-zinc-400 hover:text-zinc-200'
+                                    }`}
+                                >
+                                    {rootEntry.name}
+                                </button>
+                            ))}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                            {t('localMusic.nasFolderMerged', { count: authRoots.length })}
+                        </p>
+                    </div>
+                )}
                 <div className="mb-2 flex items-center gap-2">
                     <button
                         type="button"
@@ -131,7 +166,16 @@ const NasFolderPickerDialog: React.FC = () => {
                     </button>
                 </div>
 
-                {error ? (
+                {needsAuth ? (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-6 text-center">
+                        <Folder size={26} className="text-zinc-600" />
+                        <p className="text-xs leading-relaxed text-zinc-300">{t('localMusic.nasFolderNeedsAuth')}</p>
+                        <p className="text-[11px] leading-relaxed text-zinc-500">{t('localMusic.nasFolderNeedsAuthHint')}</p>
+                        <SheetButton onClick={() => setReloadToken(token => token + 1)}>
+                            {t('localMusic.nasFolderRecheck')}
+                        </SheetButton>
+                    </div>
+                ) : error ? (
                     <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-xs text-zinc-400">
                         <span>{t(ERROR_KEY[error])}</span>
                         <SheetButton onClick={() => setReloadToken(token => token + 1)}>
@@ -142,7 +186,7 @@ const NasFolderPickerDialog: React.FC = () => {
                     <div className="st-scroll flex-1 overflow-y-auto overscroll-contain rounded-xl border border-white/10">
                         {!loading && listing && listing.entries.length === 0 && (
                             <div className="flex h-full items-center justify-center px-6 text-center text-xs text-zinc-500">
-                                {t('localMusic.nasFolderEmpty')}
+                                {currentPath ? t('localMusic.nasFolderEmpty') : t('localMusic.nasFolderForbidden')}
                             </div>
                         )}
                         {listing?.entries.map((entry) => (

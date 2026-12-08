@@ -5,9 +5,11 @@
 APPNAME="soundbox"
 PKG_APPDEST="${TRIM_APPDEST:-/var/apps/${APPNAME}/target}"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
-PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
+# 配置目录：平台实际注入的是 TRIM_PKGETC（如 /vol1/@appconf/soundbox），TRIM_ETC 只在老版本或手工调用时才有。
+# 早前只读 TRIM_ETC，导致 CONF_FILE 指向不存在的路径，配置读写全废（日志里的「写入配置：否」就是这么来的）。
+PKG_ETC="${TRIM_PKGETC:-${TRIM_ETC:-/var/apps/${APPNAME}/etc}}"
 
-PORT="${TRIM_SERVICE_PORT:-${SOUNDBOX_PORT:-8099}}"
+# PORT 在下方「端口解析」段统一求解，默认 8099；用户填多少就监听多少。
 # 传 '/' 表示服务挂在根路径（nas-server 的 normalizeBasePath 会把 '/' 归一成空串）。
 # 注意不能传空串：FOLIA_BASE_PATH='' 是假值，会命中代码里的 `|| '/music'` 回退，
 # 结果服务挂在 /music 下、而 dist 是按根路径构建的，前端资源全 404。
@@ -19,7 +21,9 @@ PID_FILE="${PKG_VAR}/${APPNAME}.pid"
 LOG_FILE="${PKG_VAR}/${APPNAME}.log"
 DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
 
-log() { printf '[soundbox] %s\n' "$*"; }
+# 日志必须走 stderr：resolve_music_root 用 stdout 返回目录路径，
+# 混进一行日志会让 music_root 变成「提示文字+路径」两行拼接，启动就崩。
+log() { printf '[soundbox] %s\n' "$*" >&2; }
 
 # 应用中心会把这段文字显示成"应用启动失败"的原因，比让用户翻日志友好得多
 user_visible_error() {
@@ -41,21 +45,34 @@ has_audio() {
 
 resolve_music_root() {
     local configured="$1"
-    if [ -d "$configured" ] && [ -r "$configured" ]; then
-        printf '%s' "$configured"
-        return 0
-    fi
-    # 飞牛「应用设置 → 访问权限」里授权给本应用的目录，平台以 ':' 分隔注入
+    # 用户在「应用设置 → 可访问文件」里授权给音舱的目录，平台以 ':' 分隔注入。
+    # 这份授权列表是权限的硬边界：不在列表里的目录，soundbox 用户根本读不到，
+    # 所以只要配置目录落在授权范围之外，就必须让位给授权目录，否则应用一起来就读不了曲库。
     local accessible="${TRIM_DATA_ACCESSIBLE_PATHS:-${TRIM_DATA_SHARE_PATHS:-}}"
     local candidate="" fallback=""
     local old_ifs="$IFS"
+
+    # 空串按「未授权任何目录」处理：老版本平台不注入该变量，此时沿用配置目录
+    if [ -z "$accessible" ]; then
+        printf '%s' "$configured"
+        return 0
+    fi
+
     IFS=':'
     for candidate in $accessible; do
         [ -n "$candidate" ] || continue
+        # 配置目录本身就在授权范围内（授权根本身，或授权的就是它的上级目录）→ 优先尊重用户选择
+        case "$configured/" in
+            "$candidate"/*)
+                IFS="$old_ifs"
+                printf '%s' "$configured"
+                return 0
+                ;;
+        esac
         [ -d "$candidate" ] && [ -r "$candidate" ] || continue
-        # 已授权目录里优先挑真正装了音乐的（授权整卷的情况很常见，直接取第一个会扫空）
+        # 授权目录里优先挑真正装了音乐的（授权整个存储空间的情况很常见，直接取第一个会扫空）
         if has_audio "$candidate"; then
-            log "配置目录 ${configured} 不可读，改用已授权且有音频的目录 ${candidate}"
+            log "配置目录 ${configured} 不在授权范围内，改用已授权且有音频的目录 ${candidate}"
             IFS="$old_ifs"
             printf '%s' "$candidate"
             return 0
@@ -64,12 +81,75 @@ resolve_music_root() {
     done
     IFS="$old_ifs"
     if [ -n "$fallback" ]; then
-        log "配置目录 ${configured} 不可读，改用已授权目录 ${fallback}"
+        log "配置目录 ${configured} 不在授权范围内，改用已授权目录 ${fallback}"
         printf '%s' "$fallback"
         return 0
     fi
+    # 一个可用授权目录都没有：保持原配置，让下游报出可读可定位的错误
     printf '%s' "$configured"
 }
+
+# 收集全部可用的音乐根（':' 分隔）：主根 + 其余已授权的可读目录。
+# 用户在「可访问文件」里一次授权好几个文件夹时，这些目录会被合并成一个曲库，不需要在应用内再选。
+# 互相包含的父子目录只保留一层，否则同一批歌会被扫两遍。
+resolve_music_roots() {
+    local primary="$1"
+    local accessible="${TRIM_DATA_ACCESSIBLE_PATHS:-${TRIM_DATA_SHARE_PATHS:-}}"
+    local out="$primary" cand="" item="" skip=""
+    local old_ifs="$IFS"
+    if [ -z "$accessible" ] || [ -z "$primary" ]; then
+        printf '%s' "$primary"
+        return 0
+    fi
+    IFS=':'
+    for cand in $accessible; do
+        [ -n "$cand" ] || continue
+        [ -d "$cand" ] && [ -r "$cand" ] || continue
+        cand="$(printf '%s' "$cand" | sed 's#/*$##')"
+        [ -n "$cand" ] || continue
+        case ":$out:" in
+            *":$cand:"*) continue ;;
+        esac
+        # 与主根互相包含的跳过：授权整个存储空间时不把范围扩大，授权就是主根本身时也不用重复加
+        case "$cand/" in "$primary"/*) continue ;; esac
+        case "$primary/" in "$cand"/*) continue ;; esac
+        skip=0
+        local inner_ifs="$IFS"
+        IFS=':'
+        for item in $out; do
+            case "$cand/" in "$item"/*) skip=1 ;; esac
+            case "$item/" in "$cand"/*) skip=1 ;; esac
+        done
+        IFS="$inner_ifs"
+        [ "$skip" = "1" ] && continue
+        out="${out:+$out:}$cand"
+    done
+    IFS="$old_ifs"
+    printf '%s' "$out"
+}
+
+# 把最终确定的曲库根写回 conf，做到「切换目录一次、重启后仍然生效」。
+# 只有当 CONF_FILE 真实可写、且值确实变化时才落盘，避免每次启动都动文件。
+persist_music_root() {
+    local root="$1"
+    local current=""
+    [ -n "$root" ] || return 0
+    [ -n "$CONF_FILE" ] || return 0
+    mkdir -p "$PKG_ETC" 2>/dev/null || true
+    [ -w "$PKG_ETC" ] || return 0
+    if [ -f "$CONF_FILE" ]; then
+        current="$(grep -E '^[[:space:]]*MUSIC_ROOT[[:space:]]*=' "$CONF_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+    fi
+    [ "$current" = "$root" ] && return 0
+    if [ -f "$CONF_FILE" ] && grep -qE '^[[:space:]]*MUSIC_ROOT[[:space:]]*=' "$CONF_FILE" 2>/dev/null; then
+        # 容忍 fnpack/编辑器把 key 和 = 之间排出空格
+        sed -i.bak -E "s#^[[:space:]]*MUSIC_ROOT[[:space:]]*=.*#MUSIC_ROOT=${root}#" "$CONF_FILE" 2>/dev/null && rm -f "${CONF_FILE}.bak"
+    else
+        printf 'MUSIC_ROOT=%s\n' "$root" >> "$CONF_FILE" 2>/dev/null
+    fi
+    log "已把曲库根 ${root} 写回配置 ${CONF_FILE}"
+}
+
 
 # 定位 Node：优先 fnOS 依赖应用的稳定软链，其次按应用所在卷兜底，最后系统 PATH
 find_node() {
@@ -98,23 +178,47 @@ read_conf() {
     printf '%s' "${value:-$default}"
 }
 
-# 端口来源优先级：系统注入的 TRIM_SERVICE_PORT → 环境变量 SOUNDBOX_PORT
-#   → etc/soundbox.conf 里的 PORT（安装向导/应用设置里填的）→ 默认 8099
-# 运行时注入优先，保证应用中心探活、测试用临时端口能生效；没注入时才用配置文件里的值。
-case "${TRIM_SERVICE_PORT:-}" in
-    ''|*[!0-9]*) : ;;
-    *) PORT="$TRIM_SERVICE_PORT" ;;
+# ---------- 端口解析 ----------
+# 权威顺序：etc/soundbox.conf 的 PORT（安装向导 / 应用设置里用户填的值，填多少用多少）
+#          → 平台注入 TRIM_SERVICE_PORT → 环境变量 SOUNDBOX_PORT（本地测试）→ 默认 8099
+# 注意不能把 TRIM_SERVICE_PORT 排在配置文件前面：平台注入的值来自安装包 manifest 声明的
+# service_port（固定 8099），它不随向导改写，一旦优先就会盖掉用户选的端口，
+# 表现为「向导填 18099，服务却监听 8099，桌面入口指向 18099 打不开」。
+CONF_PORT="$(read_conf PORT "")"
+case "$CONF_PORT" in
+    ''|*[!0-9]*) CONF_PORT="" ;;
+    *)
+        # 纯数字但越界（如 80、70000）同样视为无效，避免把服务绑到特权端口或非法端口
+        if [ "$CONF_PORT" -lt 1024 ] || [ "$CONF_PORT" -gt 65535 ]; then
+            CONF_PORT=""
+        fi
+        ;;
 esac
-case "${SOUNDBOX_PORT:-}" in
-    ''|*[!0-9]*) : ;;
-    *) PORT="$SOUNDBOX_PORT" ;;
-esac
-if [ -z "${TRIM_SERVICE_PORT:-}" ] && [ -z "${SOUNDBOX_PORT:-}" ]; then
-    PORT="$(read_conf PORT 8099)"
+PORT=""
+if [ -n "$CONF_PORT" ]; then
+    PORT="$CONF_PORT"
+else
+    case "${TRIM_SERVICE_PORT:-}" in
+        ''|*[!0-9]*) : ;;
+        *) PORT="$TRIM_SERVICE_PORT" ;;
+    esac
+    if [ -z "$PORT" ]; then
+        case "${SOUNDBOX_PORT:-}" in
+            ''|*[!0-9]*) : ;;
+            *) PORT="$SOUNDBOX_PORT" ;;
+        esac
+    fi
 fi
 case "$PORT" in
     ''|*[!0-9]*) PORT=8099 ;;
 esac
+log "解析端口：${PORT}（配置文件 ${CONF_FILE}）"
+
+# 桌面入口（ui/config）与运行期 manifest 都用占位符，这里一律不回写数字：
+#   ui/config   : "port": "${wizard_port}"  —— 平台在安装/改端口时按向导字段渲染，
+#                 写死数字会让「装完换个端口」永远打不开，写空串又会退回网关路径。
+#   manifest    : service_port = ${wizard_port} —— 同上，平台自己替换后做探活与端口展示。
+# 所以本脚本只负责「按 conf 里的端口监听」，不去改这两个文件。
 
 is_running() {
     [ -f "$PID_FILE" ] || return 1
@@ -146,6 +250,13 @@ do_start() {
 
     local music_root
     music_root="$(resolve_music_root "$(read_conf MUSIC_ROOT "$DEFAULT_MUSIC_ROOT")")"
+    # 解析结果立刻落盘：这样「首页切换目录」和「应用设置里授权目录」最终收敛到同一个值，
+    # 下次重启（甚至平台重启应用）都从 conf 读回同一个根，不会回退。
+    persist_music_root "$music_root"
+
+    # 多个授权文件夹合并成一个曲库：主根 + 其余授权目录
+    local music_roots
+    music_roots="$(resolve_music_roots "$music_root")"
 
     if [ ! -d "$music_root" ]; then
         user_visible_error "音乐目录不存在：${music_root}，请到应用设置里改成 NAS 上真实存在的目录"
@@ -153,7 +264,7 @@ do_start() {
         user_visible_error "音乐目录没有读取权限：${music_root}，请到应用设置里给音舱授权该文件夹"
     fi
 
-    log "启动 node=${node_bin} 端口=${PORT} 音乐目录=${music_root}"
+    log "启动 node=${node_bin} 端口=${PORT} 音乐目录=${music_roots}"
     cd "$PKG_APPDEST" || { log "应用目录不存在：$PKG_APPDEST"; return 1; }
 
     PORT="$PORT" \
@@ -162,6 +273,10 @@ do_start() {
     FOLIA_DIST="${PKG_APPDEST}/dist" \
     FOLIA_CACHE_DIR="${PKG_VAR}/cache" \
     NAS_MUSIC_ROOT="$music_root" \
+    NAS_MUSIC_ROOTS="$music_roots" \
+    SOUNDBOX_CONF_FILE="$CONF_FILE" \
+    TRIM_DATA_ACCESSIBLE_PATHS="${TRIM_DATA_ACCESSIBLE_PATHS:-}" \
+    TRIM_DATA_SHARE_PATHS="${TRIM_DATA_SHARE_PATHS:-}" \
     TRIM_APPDEST="$PKG_APPDEST" \
     TRIM_PKGVAR="$PKG_VAR" \
     SOUNDBOX_GATEWAY_PREFIX="/app/soundbox" \

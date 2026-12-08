@@ -45,6 +45,9 @@ tar -xzf "$FPK_PATH" -C "$STAGE/shell" || { echo "解包失败" >&2; exit 1; }
 tar -xzf "$STAGE/shell/app.tgz" -C "$STAGE/target" || { echo "app.tgz 解包失败" >&2; exit 1; }
 cp -R "$STAGE/shell/cmd/." "$STAGE/cmd/"
 chmod 755 "$STAGE"/cmd/*
+# fnOS 安装时会把 manifest 放到 /var/apps/<app>/manifest，运行期的 service_port 同步就改这份；
+# 本地复现必须造出来，否则端口回写断言永远跳过。
+cp "$STAGE/shell/manifest" "$STAGE/manifest"
 [ -f "$STAGE/target/dist/index.html" ] && ok "app.tgz 内有 dist/index.html" || bad "缺 dist/index.html"
 [ -f "$STAGE/target/server/nas-server.mjs" ] && ok "app.tgz 内有 server/nas-server.mjs" || bad "缺 nas-server.mjs"
 
@@ -116,6 +119,15 @@ echo "== 2. 安装回调（install_callback）=="
 music_root="$MUSIC_ROOT" "$STAGE/cmd/install_callback" && ok "install_callback 返回 0" || bad "install_callback 失败"
 [ -f "$STAGE/etc/soundbox.conf" ] && ok "写入了 etc/soundbox.conf（$(cat "$STAGE/etc/soundbox.conf")）" || bad "缺 etc/soundbox.conf"
 grep -q "^MUSIC_ROOT=${MUSIC_ROOT}$" "$STAGE/etc/soundbox.conf" 2>/dev/null && ok "配置里记下了向导传入的音乐目录" || bad "音乐目录没写进配置"
+
+# --- 端口一致性：测试传入的端口必须同时落在 conf、桌面入口、安装目录 manifest 三处 ---
+grep -q "^PORT=${PORT}$" "$STAGE/etc/soundbox.conf" 2>/dev/null \
+    && ok "配置里记下了端口 ${PORT}" \
+    || bad "配置里的端口不是 ${PORT}（$(sed -n 's/^PORT=//p' "$STAGE/etc/soundbox.conf" 2>/dev/null)）"
+ui_port="$(sed -n 's|.*"port"[[:space:]]*:[[:space:]]*"\([0-9]*\)".*|\1|p' "$STAGE/target/ui/config" 2>/dev/null | head -1)"
+[ "$ui_port" = "$PORT" ] && ok "桌面入口端口指向 ${PORT}" || bad "桌面入口端口是 ${ui_port:-空}（期望 ${PORT}）"
+run_man_port="$(sed -n 's/^service_port[[:space:]]*=[[:space:]]*//p' "$STAGE/manifest" 2>/dev/null | tr -d '[:space:]')"
+[ "$run_man_port" = "$PORT" ] && ok "运行期 manifest service_port=${PORT}" || bad "运行期 manifest service_port=${run_man_port:-空}（期望 ${PORT}）"
 
 echo "== 3. 启动（cmd/main start）=="
 "$STAGE/cmd/main" start || bad "main start 失败（见下）"

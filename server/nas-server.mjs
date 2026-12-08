@@ -34,18 +34,74 @@ const BASE_PATH = normalizeBasePath(process.env.FOLIA_BASE_PATH || '/music');
 const API_PREFIX = `${BASE_PATH}/nas/api`;
 
 const MUSIC_ROOT_RAW = process.env.NAS_MUSIC_ROOT || path.join(os.homedir(), 'Music');
-// 音乐根目录可以在运行时切换（前端「选择音乐目录」→ POST /nas/api/library/root），
-// 所以这里是 let 而不是 const：safeJoinInsideRoot / walk / 封面重建都读这一个变量。
-let MUSIC_ROOT = path.resolve(MUSIC_ROOT_RAW);
 
 /**
- * 应用配置文件（fnOS 下是 ${TRIM_ETC}/soundbox.conf，cmd/main 启动时读它的 MUSIC_ROOT）。
+ * 音乐根目录：支持多个（飞牛「可访问文件」里可能一次授权好几个文件夹）。
+ * NAS_MUSIC_ROOTS（':' 分隔，由 cmd/main 从 soundbox.conf 注入）优先；
+ * 没有就退到单根 NAS_MUSIC_ROOT，保证本地开发与老配置照常跑。
+ * 仍然可以在运行时切换（前端「选择音乐目录」→ POST /nas/api/library/root），
+ * 所以这些都是 let：safeJoinInsideRoot / walk / 封面重建都读同一份状态。
+ */
+function buildRootEntries(roots) {
+    const used = new Map();
+    return roots.map(abs => {
+        const base = path.basename(abs) || abs;
+        const count = (used.get(base) || 0) + 1;
+        used.set(base, count);
+        // 不同卷上可能有同名目录（/vol1/Music、/vol2/Music），用 #2 后缀区分
+        return { abs, key: count > 1 ? `${base}#${count}` : base };
+    });
+}
+
+/** target 是否等于 root 或位于 root 之内（按路径段比较，避免 /vol1/Music2 命中 /vol1/Music）。 */
+const pathInside = (target, root) => (
+    target === root || target.startsWith(root.endsWith(path.sep) ? root : `${root}${path.sep}`)
+);
+
+/**
+ * 多根去重：授权里很常见「整个存储空间 + 里面的音乐目录」同时存在，
+ * 父子都扫会把同一批歌收两遍（relPath 前缀不同、id 不同），所以只保留最上层那个。
+ */
+function normalizeRoots(roots) {
+    const unique = Array.from(new Set((roots || []).map(item => path.resolve(item))));
+    return unique.filter(item => !unique.some(other => other !== item && pathInside(item, other)));
+}
+
+const ENV_ROOTS = normalizeRoots(String(process.env.NAS_MUSIC_ROOTS || '')
+    .split(':')
+    .map(item => item.trim())
+    .filter(Boolean));
+
+let MUSIC_ROOTS = ENV_ROOTS.length ? ENV_ROOTS : [path.resolve(MUSIC_ROOT_RAW)];
+let ROOT_ENTRIES = buildRootEntries(MUSIC_ROOTS);
+let MUSIC_ROOT = MUSIC_ROOTS[0];
+
+/** relPath ↔ 绝对路径：单根时 relPath 就是相对路径；多根时首段是根目录 key。 */
+function absPathOfRelPath(relPath) {
+    const normalized = String(relPath || '').replace(/\\/g, '/');
+    if (ROOT_ENTRIES.length > 1) {
+        const slash = normalized.indexOf('/');
+        const key = slash > 0 ? normalized.slice(0, slash) : normalized;
+        const entry = ROOT_ENTRIES.find(item => item.key === key);
+        if (entry && slash > 0) return path.resolve(entry.abs, normalized.slice(slash + 1));
+    }
+    return path.resolve(MUSIC_ROOT, normalized);
+}
+
+/** 多根时给 relPath 加根名前缀；单根保持原样（老缓存、老前端都继续可用）。 */
+const relPrefixOf = (entry) => (ROOT_ENTRIES.length > 1 ? entry.key : '');
+
+/**
+ * 应用配置文件（fnOS 下是 ${TRIM_PKGETC}/soundbox.conf，cmd/main 启动时读它的 MUSIC_ROOT）。
  * 用户在这里选过目录后要把值写回去，否则应用重启（main 脚本重新解析 conf）又会回到旧目录。
+ * 解析顺序：SOUNDBOX_CONF_FILE（cmd/main 显式传入，最可靠）→ TRIM_PKGETC → TRIM_ETC。
+ * fnOS 实际注入的是 TRIM_PKGETC（如 /vol1/@appconf/soundbox），没有 TRIM_ETC，
+ * 早前只认 TRIM_ETC 导致 CONF_FILE 为空、切根只改内存、重启即丢。
  */
 const CONF_FILE = (() => {
     const explicit = String(process.env.SOUNDBOX_CONF_FILE || '').trim();
     if (explicit) return explicit;
-    const etc = String(process.env.TRIM_ETC || '').trim();
+    const etc = String(process.env.TRIM_PKGETC || process.env.TRIM_ETC || '').trim();
     return etc ? path.join(etc, 'soundbox.conf') : '';
 })();
 
@@ -158,9 +214,16 @@ const lyricIndex = new Map();
 /** @type {Map<string, string>} id → 音频绝对路径 */
 const fileIndex = new Map();
 
+/** 多根时的展示名：单根就是目录名，多根显示「A 等 N 个文件夹」。 */
+function rootLabelOf(roots) {
+    if (!roots || roots.length === 0) return path.basename(MUSIC_ROOT) || MUSIC_ROOT;
+    if (roots.length === 1) return path.basename(roots[0]) || roots[0];
+    return `${path.basename(roots[0]) || roots[0]} 等 ${roots.length} 个文件夹`;
+}
+
 const libraryState = {
-    root: MUSIC_ROOT,
-    rootName: path.basename(MUSIC_ROOT),
+    root: MUSIC_ROOT, roots: MUSIC_ROOTS.slice(),
+    rootName: rootLabelOf(MUSIC_ROOTS),
     scannedAt: 0,
     scanning: false,
     error: null,
@@ -356,10 +419,28 @@ export async function scanLibrary({ force = false } = {}) {
             const coverAssetDir = path.join(CACHE_DIR, 'covers');
             await fsp.mkdir(coverAssetDir, { recursive: true });
 
+            // 一个根都没有：不是「空曲库」，是「还没告诉我去哪找歌」。
+            // 这时不要走路目录扫描，也不要把 error 说成读不到文件，前端据此给的是设置引导而不是报错。
+            if (ROOT_ENTRIES.length === 0) {
+                libraryState.songs = [];
+                libraryState.scannedAt = Date.now();
+                libraryState.stats = { total: 0, parsed: 0, skipped: 0, failed: 0 };
+                libraryState.error = 'no-music-root';
+                metaCache.clear();
+                coverIndex.clear();
+                lyricIndex.clear();
+                fileIndex.clear();
+                log('尚未设置音乐文件夹，跳过扫描（等平台授权或应用内点选后再扫）');
+                return;
+            }
+
             const entries = [];
             const walkStats = { unreadable: 0, firstError: '' };
-            await walk(MUSIC_ROOT, '', entries, new Set(), walkStats);
-            log(`发现 ${entries.length} 个音频文件，开始解析元数据…`);
+            // 每个授权根都扫一遍；多根时给 relPath 加上根名首段，保证 id 不撞车
+            for (const entry of ROOT_ENTRIES) {
+                await walk(entry.abs, relPrefixOf(entry), entries, new Set(), walkStats);
+            }
+            log(`共 ${ROOT_ENTRIES.length} 个音乐目录（${ROOT_ENTRIES.map(item => item.abs).join(' | ')}），发现 ${entries.length} 个音频文件，开始解析元数据…`);
 
             // 目录读不到（权限 / 不存在）时不能静默当成"空曲库"，否则用户只看到"扫描不出来"。
             if (entries.length === 0 && walkStats.unreadable > 0) {
@@ -394,7 +475,7 @@ export async function scanLibrary({ force = false } = {}) {
 
             await fsp.writeFile(
                 path.join(CACHE_DIR, 'library.json'),
-                JSON.stringify({ scannedAt: libraryState.scannedAt, root: MUSIC_ROOT, songs }),
+                JSON.stringify({ scannedAt: libraryState.scannedAt, root: MUSIC_ROOT, roots: MUSIC_ROOTS.slice(), songs }),
             );
         } catch (error) {
             libraryState.error = error.message;
@@ -411,18 +492,22 @@ export async function scanLibrary({ force = false } = {}) {
 async function bootstrapLibrary() {
     try {
         const cached = JSON.parse(await fsp.readFile(path.join(CACHE_DIR, 'library.json'), 'utf8'));
-        const cachedRoot = cached.root ? path.resolve(cached.root) : '';
+        const cachedRoots = Array.isArray(cached.roots) && cached.roots.length
+            ? cached.roots.map(item => path.resolve(item))
+            : (cached.root ? [path.resolve(cached.root)] : []);
+        const sameRoots = cachedRoots.length === MUSIC_ROOTS.length
+            && cachedRoots.every((item, index) => item === MUSIC_ROOTS[index]);
         // 换了音乐目录后，旧索引里的 relPath 全部失效（拼出来的绝对路径指向旧目录），
         // 继续复用只会让界面显示一堆点不开的歌，所以根目录一变就丢弃缓存并清掉封面。
-        if (cachedRoot && cachedRoot !== MUSIC_ROOT) {
-            log(`曲库根目录已变更（${cachedRoot} → ${MUSIC_ROOT}），丢弃旧缓存并全量重扫`);
+        if (cachedRoots.length > 0 && !sameRoots) {
+            log(`曲库根目录已变更（${cachedRoots.join(' | ')} → ${MUSIC_ROOTS.join(' | ')}），丢弃旧缓存并全量重扫`);
             await fsp.rm(path.join(CACHE_DIR, 'library.json'), { force: true });
             await fsp.rm(path.join(CACHE_DIR, 'covers'), { recursive: true, force: true });
         } else if (Array.isArray(cached.songs)) {
             libraryState.songs = cached.songs;
             libraryState.scannedAt = cached.scannedAt || 0;
             libraryState.stats = { total: cached.songs.length, parsed: cached.songs.length, skipped: 0, failed: 0 };
-            cached.songs.forEach(song => fileIndex.set(song.id, path.join(MUSIC_ROOT, song.relPath)));
+            cached.songs.forEach(song => fileIndex.set(song.id, absPathOfRelPath(song.relPath)));
             log(`载入缓存曲库 ${cached.songs.length} 首`);
         }
     } catch {
@@ -457,10 +542,12 @@ const isInsideRoot = (target, root) => (
 
 /** 允许浏览的根：开发用 SOUNDBOX_FS_ROOTS，fnOS 用平台注入的授权目录，另加当前曲库根。 */
 function resolveAccessibleRoots() {
+    const platformList = String(process.env.TRIM_DATA_ACCESSIBLE_PATHS || process.env.TRIM_DATA_SHARE_PATHS || '').trim();
+    const devList = String(process.env.SOUNDBOX_FS_ROOTS || '').trim();
     const candidates = [
-        ...splitPathList(process.env.SOUNDBOX_FS_ROOTS),
-        ...splitPathList(process.env.TRIM_DATA_ACCESSIBLE_PATHS || process.env.TRIM_DATA_SHARE_PATHS),
-        MUSIC_ROOT,
+        ...splitPathList(devList),
+        ...splitPathList(platformList),
+        ...MUSIC_ROOTS,
     ];
     const usable = [];
     for (const candidate of candidates) {
@@ -476,8 +563,12 @@ function resolveAccessibleRoots() {
     // 只保留最上层：授权目录 /vol1/1000 已经覆盖里面的 /vol1/1000/Music，
     // 两个都列出来会让用户看到「父目录」和它里面的「音乐目录」两个并行入口，既乱又回不去上级。
     const roots = usable.filter((abs, index) => !usable.some((other, otherIndex) => otherIndex !== index && isInsideRoot(abs, other)));
-    // 非 FPK 环境（本地开发）没有任何授权信息：退到用户主目录，至少能挑一个真实目录
-    if (roots.length === 0) roots.push(os.homedir());
+    // 非 FPK 环境（本地开发）没有任何授权信息：退到用户主目录，至少能挑一个真实目录。
+    // FPK 环境下必须返回空 —— 拿 home 顶替只会让「没授权」看起来像「有目录可选」，
+    // 用户在应用内点到深处就撞 403，正是「授权了却说没授权」的来源。
+    // 判据取 TRIM_APPDEST / 平台授权变量 / 配置文件任一存在即为打包环境。
+    const isPackaged = Boolean(String(process.env.TRIM_APPDEST || platformList || CONF_FILE || '').trim());
+    if (roots.length === 0 && !isPackaged) roots.push(os.homedir());
     return roots;
 }
 
@@ -516,11 +607,83 @@ async function listSubDirectories(dirAbs) {
     ));
 }
 
-/** 把 MUSIC_ROOT 整体切到新目录：清掉按旧相对路径建的所有索引与缓存。 */
-function switchMusicRoot(nextRoot) {
-    MUSIC_ROOT = path.resolve(nextRoot);
+/** 可读目录判定：存在、是目录、且有 r+x（只有 r 列不出内容）。 */
+function isReadableDir(abs) {
+    try {
+        if (!fs.statSync(abs).isDirectory()) return false;
+        fs.accessSync(abs, fs.constants.R_OK | fs.constants.X_OK);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * 平台「可访问文件」里真正授权给本应用的目录。
+ * 只认平台注入的环境变量，不掺 os.homedir() 兜底 —— 兜底会把「还没授权」伪装成「有一个可读目录」，
+ * 用户在应用内一路点下去只会撞到 403，表现出来就是「明明没得选，却说没授权」。
+ */
+function platformAuthorizedRoots() {
+    const candidates = [
+        ...splitPathList(process.env.SOUNDBOX_FS_ROOTS),
+        ...splitPathList(process.env.TRIM_DATA_ACCESSIBLE_PATHS || process.env.TRIM_DATA_SHARE_PATHS),
+    ];
+    const usable = [];
+    for (const candidate of candidates) {
+        const abs = path.resolve(candidate);
+        if (!usable.includes(abs) && isReadableDir(abs)) usable.push(abs);
+    }
+    return normalizeRoots(usable);
+}
+
+/** 统一改根：MUSIC_ROOTS / ROOT_ENTRIES / MUSIC_ROOT / libraryState 一起动，避免状态各说各话。 */
+function applyMusicRoots(next) {
+    MUSIC_ROOTS = normalizeRoots(next || []);
+    ROOT_ENTRIES = buildRootEntries(MUSIC_ROOTS);
+    MUSIC_ROOT = MUSIC_ROOTS[0] || '';
     libraryState.root = MUSIC_ROOT;
-    libraryState.rootName = path.basename(MUSIC_ROOT) || MUSIC_ROOT;
+    libraryState.roots = MUSIC_ROOTS.slice();
+    libraryState.rootName = rootLabelOf(MUSIC_ROOTS);
+}
+
+/**
+ * 启动时修一次根目录。
+ * 现实里最常见的情况：安装时按默认值写了 /vol1/1000/Music，而用户的音乐其实在 /vol1/1000/音乐，
+ * 或者还没在平台里授权。旧逻辑会拿一个不存在的目录去扫，扫出 0 首；
+ * 用户再点「导入文件夹」，可浏览范围里只剩兜底目录，稍微越界就是 403 —— 于是「授权了却提示没授权」。
+ * 这里先把不存在的根剔掉；一根不剩时改用平台已授权的目录，并写回 conf，让下次启动直接对上。
+ */
+async function healMusicRoots() {
+    const valid = MUSIC_ROOTS.filter(isReadableDir);
+    const dropped = MUSIC_ROOTS.filter(item => !valid.includes(item));
+    if (dropped.length) log(`忽略不可用的音乐目录：${dropped.join(' | ')}`);
+
+    if (valid.length > 0) {
+        applyMusicRoots(valid);
+        return;
+    }
+
+    const authorized = platformAuthorizedRoots();
+    if (authorized.length > 0) {
+        applyMusicRoots(authorized);
+        log(`配置里的音乐目录都不可用，改用平台已授权目录：${authorized.join(' | ')}`);
+        await persistMusicRoots(authorized);
+        return;
+    }
+
+    applyMusicRoots([]);
+    libraryState.error = 'no-music-root';
+    log('没有可用的音乐目录：平台还没给音舱授权文件夹（系统设置 → 应用 → 音舱 → 可访问文件）');
+}
+
+/** 把曲库根切到指定的单个目录（应用内「音乐文件夹设置」点选），清掉按旧相对路径建的所有索引与缓存。 */
+function switchMusicRoot(nextRoot) {
+    MUSIC_ROOTS = [path.resolve(nextRoot)];
+    ROOT_ENTRIES = buildRootEntries(MUSIC_ROOTS);
+    MUSIC_ROOT = MUSIC_ROOTS[0];
+    libraryState.root = MUSIC_ROOT;
+    libraryState.roots = MUSIC_ROOTS.slice();
+    libraryState.rootName = rootLabelOf(MUSIC_ROOTS);
     libraryState.songs = [];
     libraryState.scannedAt = 0;
     libraryState.error = null;
@@ -531,9 +694,11 @@ function switchMusicRoot(nextRoot) {
     fileIndex.clear();
 }
 
-/** 把新根目录写回配置文件（MUSIC_ROOT= 行），让重启后仍停在这个目录。 */
-async function persistMusicRoot(dirAbs) {
+/** 把曲库根写回配置文件（MUSIC_ROOT= / MUSIC_ROOTS= 行），让重启后仍停在同一批目录上。 */
+async function persistMusicRoots(roots) {
     if (!CONF_FILE) return false;
+    const list = normalizeRoots(roots || []);
+    if (!list.length) return false;
     try {
         let text = '';
         try {
@@ -541,11 +706,19 @@ async function persistMusicRoot(dirAbs) {
         } catch {
             text = '';
         }
-        const line = `MUSIC_ROOT=${dirAbs}`;
-        if (/^MUSIC_ROOT=.*$/m.test(text)) {
-            text = text.replace(/^MUSIC_ROOT=.*$/m, line);
+        const lines = [`MUSIC_ROOT=${list[0]}`, `MUSIC_ROOTS=${list.join(':')}`];
+        // 容忍 fnpack / 编辑器把 key 与 = 之间排出空格：早前写死 ^MUSIC_ROOT= 会一条都改不到
+        const confRootRe = /^[ \t]*MUSIC_ROOT[ \t]*=.*$/m;
+        const confRootsRe = /^[ \t]*MUSIC_ROOTS[ \t]*=.*$/m;
+        if (confRootRe.test(text)) {
+            text = text.replace(confRootRe, lines[0]);
         } else {
-            text = text ? `${text.replace(/\n*$/, '\n')}${line}\n` : `${line}\n`;
+            text = text ? `${text.replace(/\n*$/, '\n')}${lines[0]}\n` : `${lines[0]}\n`;
+        }
+        if (confRootsRe.test(text)) {
+            text = text.replace(confRootsRe, lines[1]);
+        } else {
+            text = `${text.replace(/\n*$/, '\n')}${lines[1]}\n`;
         }
         await fsp.mkdir(path.dirname(CONF_FILE), { recursive: true });
         await fsp.writeFile(CONF_FILE, text, 'utf8');
@@ -555,6 +728,13 @@ async function persistMusicRoot(dirAbs) {
         return false;
     }
 }
+
+/**
+ * 单目录版本：应用内点选「就用这个文件夹」。
+ * 点选的就是「只这一个目录」，所以 MUSIC_ROOTS 一并收敛成单根，
+ * 否则重启后 cmd/main 仍按旧的多根行恢复，用户的选择会被覆盖。
+ */
+const persistMusicRoot = (dirAbs) => persistMusicRoots([dirAbs]);
 
 /** 读请求体（只用于小 JSON），超过 limit 直接拒绝。 */
 function readJsonBody(req, limit = 8 * 1024) {
@@ -622,9 +802,9 @@ function sendJson(res, status, payload) {
 }
 
 function safeJoinInsideRoot(relPath) {
-    const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
-    const abs = path.resolve(MUSIC_ROOT, normalized);
-    if (abs !== MUSIC_ROOT && !abs.startsWith(MUSIC_ROOT + path.sep)) return null;
+    const normalized = path.normalize(String(relPath || '')).replace(/^(\.\.(\/|\\|$))+/, '');
+    const abs = absPathOfRelPath(normalized);
+    if (!ROOT_ENTRIES.some(entry => isInsideRoot(abs, entry.abs))) return null;
     return abs;
 }
 
@@ -680,6 +860,7 @@ async function serveFileWithRange(req, res, absPath, mime) {
 function injectRuntimeConfig(html, mountPrefix = '') {
     const config = {
         root: libraryState.root,
+        roots: libraryState.roots,
         rootName: libraryState.rootName,
         apiBase: `${mountPrefix}${API_PREFIX}`,
         basePath: BASE_PATH,
@@ -826,10 +1007,12 @@ function createRequestHandler({ isGateway }) {
             if (url.searchParams.get('force') === '1') scanLibrary({ force: true }).catch(() => {});
             sendJson(res, 200, {
                 root: libraryState.root,
+                roots: libraryState.roots,
                 rootName: libraryState.rootName,
                 scannedAt: libraryState.scannedAt,
                 scanning: libraryState.scanning,
                 error: libraryState.error,
+                needsSetup: ROOT_ENTRIES.length === 0,
                 stats: libraryState.stats,
                 songs: libraryState.songs,
             });
@@ -895,7 +1078,7 @@ function createRequestHandler({ isGateway }) {
                 log(`曲库根目录已切换：${real}（写入配置：${saved ? CONF_FILE : '否'}）`);
                 sendJson(res, 200, {
                     ok: true,
-                    root: MUSIC_ROOT,
+                    root: MUSIC_ROOT, roots: MUSIC_ROOTS.slice(),
                     rootName: libraryState.rootName,
                     saved,
                     scanning: true,
@@ -904,7 +1087,7 @@ function createRequestHandler({ isGateway }) {
             }
             sendJson(res, 200, {
                 ok: true,
-                root: MUSIC_ROOT,
+                root: MUSIC_ROOT, roots: MUSIC_ROOTS.slice(),
                 rootName: libraryState.rootName,
                 roots: await rootEntriesOf(roots),
                 configurable: Boolean(CONF_FILE),
@@ -920,6 +1103,12 @@ function createRequestHandler({ isGateway }) {
             const rootEntries = await rootEntriesOf(roots);
 
             if (!requested) {
+                if (roots.length === 0) {
+                    // 平台还没授权任何文件夹：如实回「没有可浏览范围」，
+                    // 别拿一个兜底目录冒充，否则用户点进去必然 403。
+                    sendJson(res, 200, { ok: true, path: '', parent: null, entries: [], roots: [], root: MUSIC_ROOT, needsAuth: true });
+                    return;
+                }
                 if (roots.length > 1) {
                     // 有多个授权位置：先让用户挑一个根
                     sendJson(res, 200, { ok: true, path: '', parent: null, entries: rootEntries, roots: rootEntries, root: MUSIC_ROOT });
@@ -996,7 +1185,7 @@ function createRequestHandler({ isGateway }) {
                 const song = libraryState.songs.find(item => item.id === id);
                 if (song) {
                     try {
-                        const metadata = await parseFile(path.join(MUSIC_ROOT, song.relPath));
+                        const metadata = await parseFile(absPathOfRelPath(song.relPath));
                         const picture = metadata?.common?.picture?.[0];
                         if (picture?.data) {
                             const buffer = Buffer.isBuffer(picture.data) ? picture.data : Buffer.from(picture.data);
@@ -1038,10 +1227,15 @@ function createRequestHandler({ isGateway }) {
         if (pathname === API_PREFIX + '/health') {
             sendJson(res, 200, {
                 ok: true,
-                root: MUSIC_ROOT,
+                root: MUSIC_ROOT, roots: MUSIC_ROOTS.slice(),
                 songs: libraryState.songs.length,
                 scanning: libraryState.scanning,
                 scannedAt: libraryState.scannedAt,
+                // needsSetup：曲库根为空，需要先授权 / 设置音乐文件夹。
+                // 公开接口，只回数量不回具体路径，避免把存储目录结构泄露给未认证请求。
+                needsSetup: ROOT_ENTRIES.length === 0,
+                authorizedRootCount: resolveAccessibleRoots().length,
+                error: libraryState.error,
             });
             return;
         }
@@ -1114,7 +1308,12 @@ async function startGatewayListener(socketPath) {
     log(`网关入口已监听 ${socketPath}（X-Trim-* 身份头只在此入口生效）`);
 }
 
-bootstrapLibrary().finally(async () => {
+// 先修根目录再引导曲库：配置里的目录可能早就不存在（换存储 / 中文目录名），
+// 这一手能把「扫描 0 首 + 点导入又提示没授权」的循环在启动时就掐掉。
+(async () => {
+    await healMusicRoots();
+    await bootstrapLibrary();
+})().finally(async () => {
     // 账号表 / 会话表先读起来，避免第一批请求撞上未初始化
     await ensureDir(AUTH_DATA_DIR).catch(() => {});
     await authService.init().catch((error) => {
@@ -1123,7 +1322,8 @@ bootstrapLibrary().finally(async () => {
 
     server.listen(PORT, HOST, () => {
         log(`服务已启动 http://${HOST}:${PORT}${BASE_PATH}/`);
-        log(`音乐根目录: ${MUSIC_ROOT}`);
+        log(`音乐根目录（${ROOT_ENTRIES.length} 个）: ${ROOT_ENTRIES.map(item => item.abs).join(' | ') || '（未设置，等待平台授权）'}`);
+        log(`平台授权目录变量：TRIM_DATA_ACCESSIBLE_PATHS=${process.env.TRIM_DATA_ACCESSIBLE_PATHS || '（空）'} TRIM_DATA_SHARE_PATHS=${process.env.TRIM_DATA_SHARE_PATHS || '（空）'}`);
         log(`前端产物: ${DIST_DIR}`);
         log(`账号数据目录: ${AUTH_DATA_DIR}`);
         log(`登录通道: 应用内账号密码${GATEWAY_SOCKET_PATH ? ' + NAS 账号（网关）' : '（未挂网关入口，NAS 账号一键登录不可用）'}`);
