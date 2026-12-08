@@ -26,10 +26,10 @@ import { getSizedCoverUrl } from '@/utils/coverUrl';
 import { DEFAULT_THEME } from '@/services/baseThemes';
 
 // test/unit/visualizer/fullScreenCoverBackgrounds.test.ts
-// Monet and Nomand fill the screen with the cover. soundbox：在线平台的重写规则没了，
+// Monet and Nomand fill the screen with the cover. yinyue：在线平台的重写规则没了，
 // 封面的「原始地址」就是传进来的地址本身，所以它们只把背景用的那一级照原样铺满整屏。
 
-// soundbox：只有本地与 Navidrome 的封面会被改尺寸，平台 CDN 的地址原样返回，所以拿能改的那两种来测。
+// yinyue：只有本地与 Navidrome 的封面会被改尺寸，平台 CDN 的地址原样返回，所以拿能改的那两种来测。
 const LOCAL = 'folia-cover:/song/album.jpg';
 const NAVIDROME = 'http://192.168.0.110:4533/rest/getCoverArt?id=42';
 

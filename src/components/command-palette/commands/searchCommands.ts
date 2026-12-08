@@ -16,7 +16,7 @@ const getSearchSourceLabel = (sourceTab: SearchSource, context: CommandPaletteCo
     if (sourceTab === 'navidrome') {
         return context.shared.t('commandPalette.sourceNavidrome', 'Navidrome');
     }
-    // soundbox：在线平台搜索随在线层一起去掉了，剩下的来源只有本地与 Navidrome。
+    // yinyue：在线平台搜索随在线层一起去掉了，剩下的来源只有本地与 Navidrome。
     return context.shared.t('commandPalette.sourceLocal', 'local library');
 };
 

@@ -10,7 +10,7 @@ import { createLocalLibraryAssignment, resolveEntityNames } from './localLibrary
 
 type LegacyLocalSong = LocalSong & Record<string, unknown>;
 
-// soundbox: the provider-backed metadata sources are stripped, so a legacy record carries none.
+// yinyue: the provider-backed metadata sources are stripped, so a legacy record carries none.
 const isMetadataSource = (_value: unknown): _value is LocalSongMetadataSource => false;
 
 const readString = (value: unknown): string | undefined => (

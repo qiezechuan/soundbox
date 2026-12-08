@@ -23,7 +23,7 @@ export const AuthScaffold: React.FC<{ children: React.ReactNode; footer?: React.
             </div>
             <div className="sbauth-grain" aria-hidden="true" />
             <main className="sbauth-panel">{children}</main>
-            <footer className="sbauth-page-foot">{footer ?? 'SOUNDBOX · FOLIA'}</footer>
+            <footer className="sbauth-page-foot">{footer ?? 'YINYUE · FOLIA'}</footer>
         </div>
     );
 };

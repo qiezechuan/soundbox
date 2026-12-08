@@ -1,5 +1,5 @@
 // src/utils/coverUrl.ts
-// soundbox: online providers are stripped, so only local artwork and generic CDN endpoints that
+// yinyue: online providers are stripped, so only local artwork and generic CDN endpoints that
 // take a `size` parameter are resized here.
 
 const NON_RESIZABLE_COVER_PROTOCOLS = new Set(['blob:', 'data:', 'file:', 'filesystem:']);
@@ -17,7 +17,7 @@ const withLocalCoverThumbnailSize = (url: URL, size: number): string => {
 };
 
 /**
- * soundbox: no provider rewrite is left to undo, so the URL comes back untouched.
+ * yinyue: no provider rewrite is left to undo, so the URL comes back untouched.
  */
 export const getOriginalCoverUrl = (url: string | null | undefined): string => url?.trim() ?? '';
 

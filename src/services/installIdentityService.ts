@@ -10,7 +10,7 @@
 
 import { APP_DATABASE_NAME, appDatabase } from './appDatabase';
 
-const INSTALL_ID_STORAGE_KEY = 'soundbox.installId';
+const INSTALL_ID_STORAGE_KEY = 'yinyue.installId';
 
 // 不 import nasLibrary：那边要反过来调本模块，绕成环会拖慢首屏。
 // 这里自己解析同一个 apiBase（注入配置优先，其次 BASE_URL + /nas/api）。

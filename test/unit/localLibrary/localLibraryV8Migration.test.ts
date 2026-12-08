@@ -50,7 +50,7 @@ describe('localLibraryV8Migration', () => {
         expect(migrated.songs[0]).not.toHaveProperty('album');
     });
 
-    // soundbox：v6 记录里那些平台匹配结果（matchedTitle、matchedMetadataSongId…）已经没有平台可认，
+    // yinyue：v6 记录里那些平台匹配结果（matchedTitle、matchedMetadataSongId…）已经没有平台可认，
     // 迁移时全部丢掉，歌名回到导入的元数据，不再有 onlineMetadata。
     it('drops the provider matches a legacy record still carries', () => {
         const migrated = migrateLegacyLocalSongRecords([legacySong({

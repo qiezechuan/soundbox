@@ -24,7 +24,7 @@ describe('own word timing', () => {
     });
 
     it('falls back to the default source for a preferred source not on offer', () => {
-        // soundbox：默认源是 AMLL DB，离线也照样问得到。
+        // yinyue：默认源是 AMLL DB，离线也照样问得到。
         expect(firstLyricSourceAsked('spotify', 'appleMusic')).toBe('amll');
         expect(settlesOnOwnWordTiming(appleCheck, 'spotify')).toBe(false);
     });

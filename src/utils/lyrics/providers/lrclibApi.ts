@@ -4,7 +4,7 @@ import type { AmllDbPlatform } from '../../../types';
 // LRCLIB 客户端：https://lrclib.net/docs
 //
 // LRCLIB 是公开的开放歌词库（可自由取用，无需授权密钥），收录的是社区贡献的同步歌词，
-// 不涉及任何商业音乐平台的授权歌词，因此 soundbox 只用它作公开歌词来源。
+// 不涉及任何商业音乐平台的授权歌词，因此 yinyue 只用它作公开歌词来源。
 //
 // 请求路径：
 // - 网页版由浏览器直连（API 返回 CORS *，允许 lrclib-client / x-user-agent 请求头）。
@@ -81,12 +81,12 @@ export const buildLrclibLyricsUrl = (id: number | string): string => (
     `${LRCLIB_API_BASE_URL}/api/get/${encodeURIComponent(String(id))}`
 );
 
-// 例：soundbox/1.0.0。单测等没有构建常量的环境用固定名。
+// 例：yinyue/1.0.0。单测等没有构建常量的环境用固定名。
 const getLrclibClientName = (): string => {
     if (typeof __APP_VERSION__ === 'undefined') {
-        return 'soundbox';
+        return 'yinyue';
     }
-    return `soundbox/${__APP_VERSION__}`;
+    return `yinyue/${__APP_VERSION__}`;
 };
 
 // 网页版直连时自己掐表；Electron 走主进程代理，超时由主进程按用途给（见 electron/main.cjs）。

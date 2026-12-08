@@ -20,7 +20,7 @@ const AuthLoadingScreen: React.FC = () => {
     const { t } = useTranslation();
 
     return (
-        <AuthScaffold footer="SOUNDBOX · FOLIA">
+        <AuthScaffold footer="YINYUE · FOLIA">
             <AuthBrand />
             <div className="sbauth-form" style={{ marginTop: 24, alignItems: 'center' }}>
                 <span className="sbauth-spinner" aria-hidden="true" />

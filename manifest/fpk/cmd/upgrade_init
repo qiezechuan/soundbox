@@ -1,13 +1,13 @@
 #!/bin/bash
 # 升级前：确保旧进程退出，避免占着端口
-APPNAME="soundbox"
+APPNAME="yinyue"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
 PID_FILE="${PKG_VAR}/${APPNAME}.pid"
 
 if [ -f "$PID_FILE" ]; then
     pid="$(cat "$PID_FILE" 2>/dev/null)"
     if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-        printf '[soundbox-upgrade] 停止旧进程 pid %s\n' "$pid"
+        printf '[yinyue-upgrade] 停止旧进程 pid %s\n' "$pid"
         kill "$pid" 2>/dev/null
         sleep 2
         kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null

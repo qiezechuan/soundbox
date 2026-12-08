@@ -159,7 +159,7 @@ const activeProviderId = (): OmniProviderId => {
 const activeProvider = () => requireOnlineMusicProvider(activeProviderId());
 
 /**
- * soundbox：一个在线 provider 都没注册时的能力表，全部关掉。
+ * yinyue：一个在线 provider 都没注册时的能力表，全部关掉。
  * 命令面板、首页 tab 这些入口靠 getActiveCapabilities 决定自己出不出现，读不到 provider 时
  * 必须是「什么都不支持」而不是抛错——否则纯本地构建的界面上每开一次面板就崩一次。
  */

@@ -57,7 +57,7 @@ const ENTRIES = [
 export type LyricProviderSource = (typeof ENTRIES)[number]['id'];
 export type PlatformLyricSource = Extract<(typeof ENTRIES)[number], { platform: true }>['id'];
 
-// soundbox: the online layer is gone, so a platform's own lyric service has nothing to answer with.
+// yinyue: the online layer is gone, so a platform's own lyric service has nothing to answer with.
 // Only AMLL DB is reached (through its own API). A platform named here keeps its entry — stored
 // settings still name it, and a song's lyric choice is stored as text — but it is never offered:
 // a tab that can only ever come back empty.

@@ -8,7 +8,7 @@ import { listOnlineMusicProviders } from '@/services/onlineMusic/providerRegistr
 // test/unit/i18n/providerName.test.ts
 // A provider names itself in the interface through `shortNameKey` (`onlineProviderName.<id>`), and the
 // interface translates it. These pin that the bundles carry exactly the names of the providers that are
-// actually registered —— soundbox 不注册任何在线平台，所以四份文案里也不该再留着平台名。
+// actually registered —— yinyue 不注册任何在线平台，所以四份文案里也不该再留着平台名。
 
 type Bundle = { onlineProviderName?: Record<string, string> };
 const names = (bundle: unknown): Record<string, string> => (bundle as Bundle).onlineProviderName ?? {};

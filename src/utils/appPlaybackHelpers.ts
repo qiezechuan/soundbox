@@ -64,7 +64,7 @@ export const toSafeRemoteUrl = (url: string | null | undefined): string | null |
     return url.split(/,\s*(?=https?:\/\/)/i)[0]?.trim() || url;
 };
 
-// soundbox: no provider-specific media host is special-cased any more, so the safe URL is also the
+// yinyue: no provider-specific media host is special-cased any more, so the safe URL is also the
 // playback URL; kept as its own export for the callers that already read it.
 export const toSafePlaybackUrl = (
     url: string | null | undefined,

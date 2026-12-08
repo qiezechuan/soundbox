@@ -2,17 +2,17 @@
 # 卸载后：按卸载向导的选择处理应用数据
 #   wizard_data_action=keep   保留数据（曲库索引、缩略图缓存、播放统计、端口配置、安装身份）
 #   wizard_data_action=delete 删除应用数据（不可恢复）；音乐文件在共享目录里，不受影响
-APPNAME="soundbox"
+APPNAME="yinyue"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
-# fnOS 实际注入的是 TRIM_PKGETC（如 /vol1/@appconf/soundbox），没有 TRIM_ETC。
-# 早前只读 TRIM_ETC，PKG_ETC 退化成 /var/apps/soundbox/etc 这个软链，
+# fnOS 实际注入的是 TRIM_PKGETC（如 /vol1/@appconf/yinyue），没有 TRIM_ETC。
+# 早前只读 TRIM_ETC，PKG_ETC 退化成 /var/apps/yinyue/etc 这个软链，
 # rm -rf 软链只删链接、不删目标内容 → 选「删除应用数据」后 conf 与 var 全都留着，
 # 重装后 install-id 不变、浏览器端不清库，用户看到的就是「上次的目录还在」。
 PKG_ETC="${TRIM_PKGETC:-${TRIM_ETC:-/var/apps/${APPNAME}/etc}}"
 PKG_HOME="${TRIM_PKGHOME:-/var/apps/${APPNAME}/home}"
 PKG_TMP="${TRIM_PKGTMP:-/var/apps/${APPNAME}/tmp}"
 
-log() { printf '[soundbox-uninstall] %s\n' "$*"; }
+log() { printf '[yinyue-uninstall] %s\n' "$*"; }
 
 # 软链要落到真实目录再删：/var/apps/<app>/{var,etc,home,tmp} 多半指向 /vol1/@app{data,conf,home,temp}
 resolve_target() {

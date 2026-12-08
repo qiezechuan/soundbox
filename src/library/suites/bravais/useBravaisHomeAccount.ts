@@ -29,7 +29,7 @@ export const useBravaisHomeAccount = (account: LibraryAccountController, online:
     const avatarUrl = nickname ? current?.user?.avatarUrl || null : null;
     const guest = online.accountView === 'guest';
     const opensOn = guest ? null : activeProviderId;
-    // soundbox：本地曲库没有平台可登录，窄缝里的账户入口不打开任何登录窗口。
+    // yinyue：本地曲库没有平台可登录，窄缝里的账户入口不打开任何登录窗口。
     const onOpen = useCallback((_pressed: Element | null) => { void opensOn; }, [opensOn]);
     return useMemo<BravaisHomeAccount>(() => ({
         checking: online.accountView === 'resolving',

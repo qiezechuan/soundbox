@@ -12,7 +12,7 @@
 
 **不代理任何在线音乐接口，也不做歌词中转。**
 
-soundbox 是纯本地曲库播放器：页面只读本机文件（网页版通过浏览器的文件选择器把音频读进内存），
+yinyue 是纯本地曲库播放器：页面只读本机文件（网页版通过浏览器的文件选择器把音频读进内存），
 一个字节都不来自在线音乐平台。
 
 历史上这个服务里还有三样东西，已经随在线音源子系统一起删除，别再往回加：
@@ -40,8 +40,8 @@ PORT=8080 HOST=0.0.0.0 node server/static-server.mjs
 `path.resolve(__dirname, '..')` 找 `dist/`，所以 `server/` 与 `dist/` 要保持同级）：
 
 ```bash
-rsync -a dist server package.json /opt/soundbox/
-cd /opt/soundbox && node server/static-server.mjs
+rsync -a dist server package.json /opt/yinyue/
+cd /opt/yinyue && node server/static-server.mjs
 ```
 
 反代（nginx / Caddy / NAS 自带的反向代理）只需要把所有路径交给这个进程，没有需要单独放行的

@@ -143,7 +143,7 @@ describe('online music provider registry', () => {
             ...kugouSong,
             sourceRef: { ...kugouSong.sourceRef, providerId: 'kugou' },
         };
-  // soundbox：封面没有单独的 v2 key 了，和音频一样只有「类型 + 歌曲」。
+  // yinyue：封面没有单独的 v2 key 了，和音频一样只有「类型 + 歌曲」。
         expect(getSongResourceCacheKey('cover', canonicalKugouSong)).toBe('cover_online:kugou:ABC123');
         expect(getSongResourceCacheKey('audio', canonicalKugouSong)).toBe('audio_online:kugou:ABC123');
     });

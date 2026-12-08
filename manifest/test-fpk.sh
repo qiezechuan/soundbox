@@ -3,8 +3,8 @@
 # 再用 cmd/main start 拉起服务，逐项断言接口和静态资源是否正常。
 #
 # 用法：
-#   bash manifest/test-fpk.sh                                   # 用 soundbox.fpk + 临时曲库
-#   bash manifest/test-fpk.sh --fpk dist/soundbox.fpk --music-root ~/Music
+#   bash manifest/test-fpk.sh                                   # 用 yinyue.fpk + 临时曲库
+#   bash manifest/test-fpk.sh --fpk dist/yinyue.fpk --music-root ~/Music
 #   bash manifest/test-fpk.sh --keep                            # 保留现场便于排查
 #
 # 这条链路上的每一步都是真跑：解包 → 建 target/var/etc → 安装回调 → 启停 → HTTP 断言。
@@ -13,10 +13,10 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-FPK_PATH="${ROOT_DIR}/soundbox.fpk"
+FPK_PATH="${ROOT_DIR}/yinyue.fpk"
 MUSIC_ROOT=""
 KEEP=0
-PORT="${SOUNDBOX_TEST_PORT:-18099}"
+PORT="${YINYUE_TEST_PORT:-18099}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -55,7 +55,7 @@ cp "$STAGE/shell/manifest" "$STAGE/manifest"
 # fnpack 会把 manifest 重排成「key<空格>=<空格>value」，取值必须容忍空格。
 UIDIR="$(sed -n 's|^desktop_uidir[[:space:]]*=[[:space:]]*||p' "$STAGE/shell/manifest" | tr -d '[:space:]')"
 LAUNCHNAME="$(sed -n 's|^desktop_applaunchname[[:space:]]*=[[:space:]]*||p' "$STAGE/shell/manifest" | tr -d '[:space:]')"
-{ [ "$UIDIR" = "ui" ] && [ "$LAUNCHNAME" = "soundbox.Application" ]; } \
+{ [ "$UIDIR" = "ui" ] && [ "$LAUNCHNAME" = "yinyue.Application" ]; } \
     && ok "manifest 声明 desktop_uidir=${UIDIR} / desktop_applaunchname=${LAUNCHNAME}" \
     || bad "manifest 桌面入口声明异常（uidir=${UIDIR}, launch=${LAUNCHNAME}）"
 # 官方目录树：桌面入口在 app/ui，由 fnpack 打进 app.tgz，安装后落在 TRIM_APPDEST/ui；
@@ -113,17 +113,17 @@ fi
 export TRIM_APPDEST="$STAGE/target"
 export TRIM_PKGVAR="$STAGE/var"
 export TRIM_ETC="$STAGE/etc"
-export SOUNDBOX_PORT="$PORT"
+export YINYUE_PORT="$PORT"
 
 echo "== 2. 安装回调（install_callback）=="
 music_root="$MUSIC_ROOT" "$STAGE/cmd/install_callback" && ok "install_callback 返回 0" || bad "install_callback 失败"
-[ -f "$STAGE/etc/soundbox.conf" ] && ok "写入了 etc/soundbox.conf（$(cat "$STAGE/etc/soundbox.conf")）" || bad "缺 etc/soundbox.conf"
-grep -q "^MUSIC_ROOT=${MUSIC_ROOT}$" "$STAGE/etc/soundbox.conf" 2>/dev/null && ok "配置里记下了向导传入的音乐目录" || bad "音乐目录没写进配置"
+[ -f "$STAGE/etc/yinyue.conf" ] && ok "写入了 etc/yinyue.conf（$(cat "$STAGE/etc/yinyue.conf")）" || bad "缺 etc/yinyue.conf"
+grep -q "^MUSIC_ROOT=${MUSIC_ROOT}$" "$STAGE/etc/yinyue.conf" 2>/dev/null && ok "配置里记下了向导传入的音乐目录" || bad "音乐目录没写进配置"
 
 # --- 端口一致性：测试传入的端口必须同时落在 conf、桌面入口、安装目录 manifest 三处 ---
-grep -q "^PORT=${PORT}$" "$STAGE/etc/soundbox.conf" 2>/dev/null \
+grep -q "^PORT=${PORT}$" "$STAGE/etc/yinyue.conf" 2>/dev/null \
     && ok "配置里记下了端口 ${PORT}" \
-    || bad "配置里的端口不是 ${PORT}（$(sed -n 's/^PORT=//p' "$STAGE/etc/soundbox.conf" 2>/dev/null)）"
+    || bad "配置里的端口不是 ${PORT}（$(sed -n 's/^PORT=//p' "$STAGE/etc/yinyue.conf" 2>/dev/null)）"
 ui_port="$(sed -n 's|.*"port"[[:space:]]*:[[:space:]]*"\([0-9]*\)".*|\1|p' "$STAGE/target/ui/config" 2>/dev/null | head -1)"
 [ "$ui_port" = "$PORT" ] && ok "桌面入口端口指向 ${PORT}" || bad "桌面入口端口是 ${ui_port:-空}（期望 ${PORT}）"
 run_man_port="$(sed -n 's/^service_port[[:space:]]*=[[:space:]]*//p' "$STAGE/manifest" 2>/dev/null | tr -d '[:space:]')"
@@ -205,8 +205,8 @@ PY
 echo "  已生成第二个曲库 ${MUSIC_ROOT_2}（3 首）"
 
 wizard_music_root="$MUSIC_ROOT_2/" "$STAGE/cmd/config_callback" && ok "config_callback 返回 0" || bad "config_callback 失败"
-grep -q "^MUSIC_ROOT=${MUSIC_ROOT_2}$" "$STAGE/etc/soundbox.conf" 2>/dev/null \
-    && ok "配置已切到新目录（尾部斜杠已归一）" || bad "配置没切到新目录：$(cat "$STAGE/etc/soundbox.conf" 2>/dev/null)"
+grep -q "^MUSIC_ROOT=${MUSIC_ROOT_2}$" "$STAGE/etc/yinyue.conf" 2>/dev/null \
+    && ok "配置已切到新目录（尾部斜杠已归一）" || bad "配置没切到新目录：$(cat "$STAGE/etc/yinyue.conf" 2>/dev/null)"
 
 count_new=""
 for _ in $(seq 1 40); do

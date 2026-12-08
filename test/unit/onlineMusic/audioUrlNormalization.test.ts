@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toSafePlaybackUrl, toSafeRemoteUrl } from '@/utils/appPlaybackHelpers';
 
 // test/unit/onlineMusic/audioUrlNormalization.test.ts
-// soundbox：平台 CDN 的 http→https 改写随在线层一起删了，这里只剩两件还在做的事 ——
+// yinyue：平台 CDN 的 http→https 改写随在线层一起删了，这里只剩两件还在做的事 ——
 // 合并过候选地址的旧缓存只留第一个，以及播放地址就是安全地址。
 
 describe('media URL normalization', () => {

@@ -61,7 +61,7 @@ const modProvider: OnlineMusicProvider = {
     }),
 };
 
-// soundbox 自带的平台一个都没有，登出这条路要有人登着才能走，所以在测试里挂一个带账号的源。
+// yinyue 自带的平台一个都没有，登出这条路要有人登着才能走，所以在测试里挂一个带账号的源。
 const ACCOUNT_PROVIDER_ID = 'folium.mod-account.source';
 const accountProvider: OnlineMusicProvider = {
     id: ACCOUNT_PROVIDER_ID,

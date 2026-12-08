@@ -43,7 +43,7 @@ export const toPublicUser = (user) => {
 const deviceIdOf = (req, override) => {
     const raw = typeof override === 'string' && override.trim()
         ? override
-        : String(req.headers['x-soundbox-device'] || '');
+        : String(req.headers['x-yinyue-device'] || '');
     const value = raw.trim();
     return value ? value.slice(0, MAX_DEVICE_ID_LENGTH) : null;
 };

@@ -328,7 +328,7 @@ const hifiMpris = process.platform === 'linux'
   : null;
 // Last resort for every way out, app.exit() included: an mpv left behind would keep playing.
 process.on('exit', () => hifiSession.killSync());
-// 音悦（soundbox）只做本地音乐库：在线音源桥（酷狗 / QQ / 汽水 / 波点 / 飞牛 / YouTube Music /
+// 音悦（yinyue）只做本地音乐库：在线音源桥（酷狗 / QQ / 汽水 / 波点 / 飞牛 / YouTube Music /
 // Spotify / Apple Music）已整体移除，主进程不再持有任何第三方账号凭据，也没有对应的自定义协议。
 // AI API keys are sealed with safeStorage instead of sitting in config.json as plaintext, and never
 // leave the main process: the renderer only sees AI_API_KEYS_CONFIGURED (#586).
@@ -4889,7 +4889,7 @@ function broadcastToWindows(channel, payload) {
   });
 }
 
-// 音悦（soundbox）不内嵌任何在线音乐 API 后端：网易云 / QQ 音乐的服务进程已移除，
+// 音悦（yinyue）不内嵌任何在线音乐 API 后端：网易云 / QQ 音乐的服务进程已移除，
 // 首次启动也不再预热第三方包，主进程只服务本地音乐库与可选的 Navidrome。
 
 function isElectronDevRuntime() {
@@ -7141,7 +7141,7 @@ ipcMain.handle('clear-local-cover-assets', firstParty('clear-local-cover-assets'
   return localCoverAssetStore.clear();
 }));
 
-// 音悦（soundbox）没有内嵌的第三方在线后端，因此不再注册端口 / 登录 / 诊断相关的 IPC。
+// 音悦（yinyue）没有内嵌的第三方在线后端，因此不再注册端口 / 登录 / 诊断相关的 IPC。
 
 ipcMain.handle('window-minimize', firstParty('window-minimize', () => {
   if (!mainWindow || mainWindow.isDestroyed()) {

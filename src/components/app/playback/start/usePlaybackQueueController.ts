@@ -198,7 +198,7 @@ const pauseWhatIsSounding = (audio: HTMLAudioElement | null) => {
     if (isExternalRoute()) yieldExternalPlayback('the song stops');
 };
 
-// soundbox：纯本地曲库播放器，没有在线平台可登录，也没有平台的配置清单可打开。
+// yinyue：纯本地曲库播放器，没有在线平台可登录，也没有平台的配置清单可打开。
 // 失败提示只说明原因，不再附带「去登录 / 打开配置清单」的按钮。
 const withSignInAction = (
     _shown: OnlineFailure,

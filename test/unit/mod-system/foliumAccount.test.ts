@@ -39,7 +39,7 @@ import { clientApiOptions } from './clientApiOptions';
 
 installFoliumHostAccount();
 
-// soundbox 不注册内置平台，账号来源自己挂一个带 auth 的 provider 来验（不再是 netease）。
+// yinyue 不注册内置平台，账号来源自己挂一个带 auth 的 provider 来验（不再是 netease）。
 const PROVIDER = 'account-test';
 const accountProvider: OnlineMusicProvider = {
     id: PROVIDER,

@@ -6,11 +6,11 @@
 //   2. 每个设备一个稳定 deviceId（localStorage），会话绑定它，浏览器与 PC / 手机端各自独立。
 //   3. 失败应答统一是 { ok:false, error:{ code, message } }，界面按 code 翻 i18n。
 
-const DEVICE_ID_STORAGE_KEY = 'soundbox_device_id';
+const DEVICE_ID_STORAGE_KEY = 'yinyue_device_id';
 const AUTH_API_SUFFIX = '/auth';
 
 /** 会话失效（401）时在 window 上广播，界面据此退回登录页。 */
-export const AUTH_REQUIRED_EVENT = 'soundbox-auth-required';
+export const AUTH_REQUIRED_EVENT = 'yinyue-auth-required';
 
 export type AuthSource = 'nas' | 'local';
 export type AuthRole = 'admin' | 'user';
@@ -84,7 +84,7 @@ export class AuthError extends Error {
     }
 }
 
-/** 后端注入的 apiBase 带网关前缀（/app/soundbox/nas/api），否则退回构建期 base。 */
+/** 后端注入的 apiBase 带网关前缀（/app/yinyue/nas/api），否则退回构建期 base。 */
 const resolveAuthBase = (): string => {
     if (typeof window !== 'undefined') {
         const injected = window.__NAS_MUSIC__?.apiBase;
@@ -142,7 +142,7 @@ interface RequestOptions {
 
 const request = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
     const { method = 'GET', body, announceUnauthorized = true } = options;
-    const headers: Record<string, string> = { 'X-Soundbox-Device': getDeviceId() };
+    const headers: Record<string, string> = { 'X-Yinyue-Device': getDeviceId() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
     let response: Response;

@@ -56,7 +56,7 @@ const SetupScreen: React.FC = () => {
     };
 
     return (
-        <AuthScaffold footer={`SOUNDBOX · ${t('auth.setupFooter')}`}>
+        <AuthScaffold footer={`YINYUE · ${t('auth.setupFooter')}`}>
             <AuthBrand note={t('auth.setupTagline')} />
 
             {message ? <AuthAlert>{message}</AuthAlert> : null}

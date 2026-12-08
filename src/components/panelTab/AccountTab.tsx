@@ -7,7 +7,7 @@ import { PanelRow } from './shell/PanelRow';
 import { PlaybackSignalPathButton } from '../hifi/PlaybackSignalPathButton';
 
 // src/components/panelTab/AccountTab.tsx
-// soundbox：纯本地曲库播放器，没有在线平台的账号可显示，也没有平台账号要登出或同步。
+// yinyue：纯本地曲库播放器，没有在线平台的账号可显示，也没有平台账号要登出或同步。
 // 面板这一页只剩播放设置：音质偏好与信号链路的说明。
 
 interface AccountTabProps {

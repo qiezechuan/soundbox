@@ -66,7 +66,7 @@ interface AuthStoreState {
     adminDeleteUser: (userId: string) => Promise<boolean>;
 }
 
-const GUEST_STORAGE_KEY = 'soundbox_guest_mode';
+const GUEST_STORAGE_KEY = 'yinyue_guest_mode';
 
 const readGuestPreference = (): boolean => {
     try {

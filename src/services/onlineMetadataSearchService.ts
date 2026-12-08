@@ -142,7 +142,7 @@ export async function searchOnlineMetadata(
         .slice(0, limit);
 }
 
-// soundbox: every provider-backed source is stripped, so the automatic metadata search is a no-op.
+// yinyue: every provider-backed source is stripped, so the automatic metadata search is a no-op.
 export async function findAutomaticOnlineMetadataCandidate(
     _song: LocalSong,
     _signal?: AbortSignal,

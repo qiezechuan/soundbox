@@ -37,7 +37,7 @@ const MUSIC_ROOT_RAW = process.env.NAS_MUSIC_ROOT || path.join(os.homedir(), 'Mu
 
 /**
  * 音乐根目录：支持多个（飞牛「可访问文件」里可能一次授权好几个文件夹）。
- * NAS_MUSIC_ROOTS（':' 分隔，由 cmd/main 从 soundbox.conf 注入）优先；
+ * NAS_MUSIC_ROOTS（':' 分隔，由 cmd/main 从 yinyue.conf 注入）优先；
  * 没有就退到单根 NAS_MUSIC_ROOT，保证本地开发与老配置照常跑。
  * 仍然可以在运行时切换（前端「选择音乐目录」→ POST /nas/api/library/root），
  * 所以这些都是 let：safeJoinInsideRoot / walk / 封面重建都读同一份状态。
@@ -92,17 +92,17 @@ function absPathOfRelPath(relPath) {
 const relPrefixOf = (entry) => (ROOT_ENTRIES.length > 1 ? entry.key : '');
 
 /**
- * 应用配置文件（fnOS 下是 ${TRIM_PKGETC}/soundbox.conf，cmd/main 启动时读它的 MUSIC_ROOT）。
+ * 应用配置文件（fnOS 下是 ${TRIM_PKGETC}/yinyue.conf，cmd/main 启动时读它的 MUSIC_ROOT）。
  * 用户在这里选过目录后要把值写回去，否则应用重启（main 脚本重新解析 conf）又会回到旧目录。
- * 解析顺序：SOUNDBOX_CONF_FILE（cmd/main 显式传入，最可靠）→ TRIM_PKGETC → TRIM_ETC。
- * fnOS 实际注入的是 TRIM_PKGETC（如 /vol1/@appconf/soundbox），没有 TRIM_ETC，
+ * 解析顺序：YINYUE_CONF_FILE（cmd/main 显式传入，最可靠）→ TRIM_PKGETC → TRIM_ETC。
+ * fnOS 实际注入的是 TRIM_PKGETC（如 /vol1/@appconf/yinyue），没有 TRIM_ETC，
  * 早前只认 TRIM_ETC 导致 CONF_FILE 为空、切根只改内存、重启即丢。
  */
 const CONF_FILE = (() => {
-    const explicit = String(process.env.SOUNDBOX_CONF_FILE || '').trim();
+    const explicit = String(process.env.YINYUE_CONF_FILE || '').trim();
     if (explicit) return explicit;
     const etc = String(process.env.TRIM_PKGETC || process.env.TRIM_ETC || '').trim();
-    return etc ? path.join(etc, 'soundbox.conf') : '';
+    return etc ? path.join(etc, 'yinyue.conf') : '';
 })();
 
 const AUDIO_EXT = new Set(['.mp3', '.flac', '.m4a', '.wav', '.ogg', '.opus', '.aac']);
@@ -149,7 +149,7 @@ const readInstallId = async () => {
  * 非 FPK 环境（本地开发）没有这个目录，就不挂网关入口，只保留 TCP 直连。
  */
 function resolveGatewaySocketPath() {
-    const explicit = String(process.env.SOUNDBOX_GATEWAY_SOCKET || '').trim();
+    const explicit = String(process.env.YINYUE_GATEWAY_SOCKET || '').trim();
     const appDest = String(process.env.TRIM_APPDEST || '').trim();
     const candidate = explicit || (appDest ? path.join(appDest, 'app.sock') : '');
     if (!candidate) return '';
@@ -172,10 +172,10 @@ const GATEWAY_SOCKET_PATH = resolveGatewaySocketPath();
 
 /**
  * 网关对外暴露的前缀，必须和 manifest/fpk/app/ui/config 里的 gatewayPrefix 一致。
- * 经网关访问时页面地址是 /app/soundbox/...，服务端把这段前缀摘掉再走自己的路由。
+ * 经网关访问时页面地址是 /app/yinyue/...，服务端把这段前缀摘掉再走自己的路由。
  */
 const GATEWAY_PREFIX = (() => {
-    const raw = String(process.env.SOUNDBOX_GATEWAY_PREFIX ?? '/app/soundbox').trim();
+    const raw = String(process.env.YINYUE_GATEWAY_PREFIX ?? '/app/yinyue').trim();
     const trimmed = raw.replace(/\/+$/, '');
     return trimmed === '' || trimmed === '/' ? '' : (trimmed.startsWith('/') ? trimmed : `/${trimmed}`);
 })();
@@ -540,10 +540,10 @@ const isInsideRoot = (target, root) => (
     target === root || target.startsWith(root.endsWith(path.sep) ? root : `${root}${path.sep}`)
 );
 
-/** 允许浏览的根：开发用 SOUNDBOX_FS_ROOTS，fnOS 用平台注入的授权目录，另加当前曲库根。 */
+/** 允许浏览的根：开发用 YINYUE_FS_ROOTS，fnOS 用平台注入的授权目录，另加当前曲库根。 */
 function resolveAccessibleRoots() {
     const platformList = String(process.env.TRIM_DATA_ACCESSIBLE_PATHS || process.env.TRIM_DATA_SHARE_PATHS || '').trim();
-    const devList = String(process.env.SOUNDBOX_FS_ROOTS || '').trim();
+    const devList = String(process.env.YINYUE_FS_ROOTS || '').trim();
     const candidates = [
         ...splitPathList(devList),
         ...splitPathList(platformList),
@@ -625,7 +625,7 @@ function isReadableDir(abs) {
  */
 function platformAuthorizedRoots() {
     const candidates = [
-        ...splitPathList(process.env.SOUNDBOX_FS_ROOTS),
+        ...splitPathList(process.env.YINYUE_FS_ROOTS),
         ...splitPathList(process.env.TRIM_DATA_ACCESSIBLE_PATHS || process.env.TRIM_DATA_SHARE_PATHS),
     ];
     const usable = [];
@@ -856,7 +856,7 @@ async function serveFileWithRange(req, res, absPath, mime) {
 }
 
 // 把曲库配置注入 index.html：前端的 NAS 模式开关就是 window.__NAS_MUSIC__ 是否存在
-// mountPrefix：经飞牛网关进来时的外层前缀（/app/soundbox），前端据此把 API / 资源都挂回自己的门牌号下
+// mountPrefix：经飞牛网关进来时的外层前缀（/app/yinyue），前端据此把 API / 资源都挂回自己的门牌号下
 function injectRuntimeConfig(html, mountPrefix = '') {
     const config = {
         root: libraryState.root,
@@ -873,12 +873,12 @@ function injectRuntimeConfig(html, mountPrefix = '') {
 
 /**
  * dist 是按根路径（vite base '/'）构建的，资源引用写成 /assets/xxx。
- * 经网关访问时页面挂在 /app/soundbox/ 下，这些绝对路径会跑到网关根目录去，
+ * 经网关访问时页面挂在 /app/yinyue/ 下，这些绝对路径会跑到网关根目录去，
  * 所以只在这一种入口下把 src/href 补上前缀 —— 直连 8099 时 HTML 原样返回。
  */
 function rebaseHtmlAssetRefs(html, mountPrefix) {
     if (!mountPrefix) return html;
-    // 若构建时已把 base 设为网关前缀（FOLIA_BASE_PATH=/app/soundbox/），HTML 里的资源
+    // 若构建时已把 base 设为网关前缀（FOLIA_BASE_PATH=/app/yinyue/），HTML 里的资源
     // 已经是 ${mountPrefix}/assets/...，此处必须幂等跳过，否则会拼成双前缀。
     if (html.includes(`${mountPrefix}/assets/`) || html.includes(`${mountPrefix}/runtime-config.js`)) return html;
     return html.replace(/(\s(?:src|href)=")\/(?!\/)/g, `$1${mountPrefix}/`);
@@ -951,11 +951,11 @@ function createRequestHandler({ isGateway }) {
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
         let pathname = decodeURIComponent(url.pathname);
 
-        // 飞牛网关按 gatewayPrefix（/app/soundbox）转发，这里把外层前缀摘掉，
+        // 飞牛网关按 gatewayPrefix（/app/yinyue）转发，这里把外层前缀摘掉，
         // 后面的路由 / 静态托管仍然是「应用自己的根」。mountPrefix 还会写进
         // window.__NAS_MUSIC__.apiBase，让前端把 API 请求挂回同一个门牌号下。
         let mountPrefix = '';
-        // 前缀剥离不再限定仅网关 socket：直连 8099 时首屏 HTML 里的资源也带 /app/soundbox/ 前缀
+        // 前缀剥离不再限定仅网关 socket：直连 8099 时首屏 HTML 里的资源也带 /app/yinyue/ 前缀
         // （构建 base 已固定为网关前缀），这里统一剥掉，两条访问路径都能命中同一套路由。
         if (GATEWAY_PREFIX && (pathname === GATEWAY_PREFIX || pathname.startsWith(`${GATEWAY_PREFIX}/`))) {
             mountPrefix = GATEWAY_PREFIX;
