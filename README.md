@@ -9,7 +9,7 @@
   <img alt="stars" src="https://img.shields.io/github/stars/qiezechuan/yinyue?style=social">
 </p>
 
-<img src="./img/screens/hero-lyrics.jpg" alt="音悦 · 歌词界面" width="100%" />
+<img src="./img/screens/hero-lyrics.jpg" alt="音悦 · 歌词可视化" width="100%" />
 
 > 本项目基于 [folia-ce/folia-web](https://github.com/folia-ce/folia-web)（AGPL-3.0）派生，已按「纯本地曲库」定位做大幅裁剪。详见 [NOTICE.md](./NOTICE.md)。
 
@@ -24,7 +24,8 @@
 - [架构](#架构)
 - [目录结构](#目录结构)
 - [本地开发](#本地开发)
-- [打包为飞牛应用](#打包为飞牛应用)
+- [安装与使用](#安装与使用)
+- [发版与版本号](#发版与版本号)
 - [常见问题](#常见问题)
 - [许可证](#许可证)
 
@@ -55,17 +56,17 @@
 ## 界面截图
 
 <p align="center">
-  <img src="./img/screens/ui-artist-album.jpg" alt="歌手与专辑" width="100%" />
+  <img src="./img/screens/ui-playlist.jpg" alt="自建歌单 · 随心编排" width="100%" />
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="./img/screens/ui-cover-grid.jpg" alt="封面网格" /></td>
-    <td width="50%"><img src="./img/screens/ui-lyrics-scroll.jpg" alt="逐句滚动歌词" /></td>
+    <td width="50%"><img src="./img/screens/ui-multidevice.jpg" alt="换台设备 · 不断那首" /></td>
+    <td width="50%"><img src="./img/screens/ui-lyrics-scroll.jpg" alt="逐句跟唱 · 一字不落" /></td>
   </tr>
   <tr>
-    <td width="50%"><img src="./img/screens/ui-lyrics-style.jpg" alt="歌词样式切换" /></td>
-    <td width="50%"><img src="./img/screens/ui-theme-layout.jpg" alt="配色与布局" /></td>
+    <td width="50%"><img src="./img/screens/ui-theme-layout.jpg" alt="版式随心 · 一键即换" /></td>
+    <td width="50%"><img src="./img/screens/ui-lyrics-style.jpg" alt="字随心意 · 版随歌换" /></td>
   </tr>
 </table>
 
@@ -126,7 +127,7 @@
 |---|---|
 | `src/` | 前端源码（播放器内核、曲库、UI） |
 | `server/` | NAS 后端（扫描、流式播放、在线补全代理） |
-| `manifest/` | 飞牛 FPK 打包配置（manifest / privilege / resource / wizard） |
+| `manifest/` | 应用清单与安装配置（manifest / privilege / resource / wizard） |
 | `build/` | 构建配置 |
 | `docs/` | 开发文档（部分为上游文档，仅供参考） |
 | `img/` | 截图与 README 用图，`img/screens/` 为 README 压缩版 |
@@ -155,63 +156,10 @@ node server/nas-server.mjs    # 启动后端，默认 127.0.0.1:8099
 
 ---
 
-## 打包为飞牛应用
-
-打包走飞牛官方 `fnpack`（不再自建 tar）。先装官方工具：
-
-```bash
-# macOS Apple Silicon；其它平台见 https://developer.fnnas.com/docs/cli/fnpack/
-curl -o fnpack https://static2.fnnas.com/fnpack/fnpack-1.3.4-darwin-arm64
-chmod +x fnpack && mv fnpack ~/bin/fnpack
-```
-
-然后：
-
-```bash
-npm run build                    # 生成 dist/（需要 Node 24）
-bash manifest/build-fpk.sh       # 产出 yinyue.fpk
-bash manifest/test-fpk.sh        # 本地模拟安装：解包 → 启停 → 接口断言
-```
-
-`build-fpk.sh` 按官方目录树铺出 `manifest` / `ICON.PNG` / `ICON_256.PNG` / `app/` / `cmd/` /
-`config/` / `wizard/`（桌面入口在 `app/ui`，`dist/`、`server/`、`music-metadata` 的依赖闭包
-14 个纯 JS 包约 1 MB 一起进 `app/`），再交给 `fnpack build` 打成 `yinyue.fpk`（约 13 MB）。
-常用参数：
-
-| 参数 | 说明 |
-| --- | --- |
-| `--arch x86\|arm\|all` | 写入 manifest 的架构，默认 `all`；依赖全是纯 JS，一份包两个架构通用 |
-| `--version 1.0.0` | 显式确认版本号，必须与 `package.json` 的 `version` 一致；manifest 与界面都取它，不再单独维护 |
-| `--skip-build` | `dist/` 已是最新时跳过 `npm run build` |
-| `--out <path>` | 指定产物路径 |
-| `--keep-stage` | 保留 `.fpk-build/` 现场便于排查 |
-| `--key <key> --cert <crt>` | 用指定开发者证书签名（也可先 `fnpack cert import` 导入，脚本会自动使用） |
-| `--nosign` | 打无签名调试包，**不能提交上架** |
-
-### 上架签名
-
-飞牛要求上架包由当前开发者的有效证书签名，`--nosign` 包后台直接拒收。
-
-```bash
-# 1) 生成 CSR，只把 developer.csr 上传到开发者中心申请证书
-openssl req -new -newkey rsa:2048 -nodes -keyout developer.key -out developer.csr \
-  -subj "/CN=fnOS Development/O=fnOS/OU=P1"
-
-# 2) 拿到 developer.crt 后导入本地
-fnpack cert import -key ./developer.key -crt ./developer.crt
-fnpack cert status
-
-# 3) 重新签包（build-fpk.sh 检测到证书会自动签名）
-bash manifest/build-fpk.sh
-```
-
-`developer.key` 绝不能进仓库、也不能进 `.fpk`；签名包重新打一次后要重跑 `test-fpk.sh`，
-上架测试对象必须是最终签名包，不要测完再改内容。
-
-### 安装与使用
+## 安装与使用
 
 1. 飞牛应用中心 → **手动安装** → 选 `yinyue.fpk`
-2. 应用中心会按 manifest 的 `install_dep_apps=nodejs_v24` 自动装好 Node 运行时
+2. 应用中心会自动装好应用依赖的 Node 运行时
 3. 向导只让你确认 Web 端口（默认 `8099`）；音乐目录不在向导里填，装好后到
    **系统设置 → 应用 → 音悦 → 应用设置 → 可访问文件 → ＋添加** 点选音乐文件夹，
    音悦会自动识别并扫描
@@ -221,7 +169,9 @@ bash manifest/build-fpk.sh
 服务挂在根路径 `http://<NAS>:8099/`（同时注册统一网关 `/app/yinyue`），曲库缓存在应用 `var/` 目录
 （重启不重扫），配置在 `etc/yinyue.conf`。
 
-### 发版与版本号
+---
+
+## 发版与版本号
 
 版本号只写在 `package.json` 的 `version`，其余落点由脚本同步，不要手改：
 
