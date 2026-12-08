@@ -5,11 +5,9 @@
             "icon": "images/icon_{0}.png",
             "type": "url",
             "protocol": "http",
-            "port": "8099",
+            "port": "${wizard_port}",
             "url": "/",
-            "allUsers": true,
-            "gatewayPrefix": "/app/soundbox",
-            "gatewaySocket": "app.sock"
+            "allUsers": true
         }
     }
 }

@@ -1,14 +1,16 @@
 #!/bin/bash
-# 应用设置里改配置后：合并音乐目录/端口，同步桌面入口，授只读权限，然后重启服务
+# 应用设置里改配置后：合并音乐目录/端口，同步运行期 manifest，授只读权限，然后重启服务
+# 桌面图标走飞牛统一网关（见 app/ui/config），与端口无关，因此不再改 ui/config。
 # 向导字段 wizard_music_root / wizard_port 由应用中心以同名环境变量注入。
 
 APPNAME="soundbox"
 APP_USER="$APPNAME"
 PKG_APPDEST="${TRIM_APPDEST:-/var/apps/${APPNAME}/target}"
-PKG_ETC="${TRIM_ETC:-/var/apps/${APPNAME}/etc}"
+PKG_ETC="${TRIM_PKGETC:-${TRIM_ETC:-/var/apps/${APPNAME}/etc}}"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
 CONF_FILE="${PKG_ETC}/${APPNAME}.conf"
-MANIFEST_FILE="/var/apps/${APPNAME}/manifest"
+# 与 cmd/main 保持同一推导方式，避免安装目录不在 /var/apps 时同步落空
+MANIFEST_FILE="$(dirname "$PKG_APPDEST")/manifest"
 UI_CONFIG="${PKG_APPDEST}/ui/config"
 CMD_MAIN="$(dirname "$0")/main"
 DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
@@ -40,20 +42,57 @@ authorized_root() {
 }
 
 old_root="$(sed -n 's/^MUSIC_ROOT=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
+old_roots="$(sed -n 's/^MUSIC_ROOTS=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
 old_port="$(sed -n 's/^PORT=//p' "$CONF_FILE" 2>/dev/null | tail -n 1)"
 [ -n "$old_root" ] || old_root="$DEFAULT_MUSIC_ROOT"
 [ -n "$old_port" ] || old_port="$DEFAULT_PORT"
 
-# 旧目录读不到、而用户刚在面板授权了新文件夹 → 自动切过去（点选即生效，不用手改配置）
-root_fixed=0
-if [ ! -r "$old_root" ]; then
-    auth_root="$(strip_slash "$(authorized_root)")"
-    if [ -n "$auth_root" ] && [ "$auth_root" != "$old_root" ]; then
-        log "原音乐目录 ${old_root} 不可读，改用面板授权目录 ${auth_root}"
-        old_root="$auth_root"
-        root_fixed=1
-    fi
-fi
+# a 是否等于 b 或位于 b 之内（按路径段比较，/vol1/Music2 不算在 /vol1/Music 里）
+inside() {
+    case "$1/" in
+        "$2"/*) return 0 ;;
+    esac
+    return 1
+}
+
+has_audio() {
+    find "$1" -maxdepth 3 \( -iname '*.mp3' -o -iname '*.flac' -o -iname '*.m4a' -o -iname '*.aac' \
+        -o -iname '*.ogg' -o -iname '*.wav' -o -iname '*.wma' -o -iname '*.ape' \) -print -quit 2>/dev/null | grep -q .
+}
+
+# 面板里当前授权给音舱、且确实读得到的目录（每行一个）
+list_auth_roots() {
+    local p="" old_ifs="$IFS"
+    IFS=':'
+    for p in ${TRIM_DATA_ACCESSIBLE_PATHS:-${TRIM_DATA_SHARE_PATHS:-}}; do
+        [ -n "$p" ] || continue
+        p="$(strip_slash "$p")"
+        [ -d "$p" ] && [ -r "$p" ] || continue
+        printf '%s\n' "$p"
+    done
+    IFS="$old_ifs"
+}
+
+# 主根 + 其余授权根合并去重：互相包含的父子目录只保留一层，否则同一批歌会被扫两遍
+merge_roots() {
+    local primary="$1" cand="" item="" skip="" out="$1"
+    local saved_ifs
+    while IFS= read -r cand; do
+        [ -n "$cand" ] || continue
+        skip=0
+        saved_ifs="$IFS"
+        IFS=':'
+        for item in $out; do
+            [ "$cand" = "$item" ] && skip=1
+            inside "$cand" "$item" && skip=1
+            inside "$item" "$cand" && skip=1
+        done
+        IFS="$saved_ifs"
+        [ "$skip" = "1" ] && continue
+        out="${out:+$out:}$cand"
+    done
+    printf '%s' "$out"
+}
 
 new_root="$(strip_slash "${wizard_music_root:-${music_root:-${MUSIC_ROOT:-}}}")"
 new_port="${wizard_port:-${port:-${PORT:-}}}"
@@ -65,44 +104,66 @@ if [ -n "$new_port" ] && { [ "$new_port" -lt 1024 ] || [ "$new_port" -gt 65535 ]
     new_port=""
 fi
 
-# 一个字段都没传就什么都不做，避免误清用户设置；但面板刚授权新目录的纠偏要照常落盘
-if [ -z "$new_root" ] && [ -z "$new_port" ] && [ "$root_fixed" != "1" ]; then
-    log "未收到 wizard_music_root / wizard_port，配置不变"
+auth_roots="$(list_auth_roots)"
+
+# 主目录怎么定：
+#   1) 向导/设置里显式填了路径 → 用它
+#   2) 旧目录仍可读、且还在授权范围内（或平台没给授权列表）→ 继续用它，尊重用户在应用内的选择
+#   3) 否则从授权目录里挑一个，优先真正装了音乐的那个
+# 这样用户在「可访问文件」里点选完就自动生效，不需要再进应用里选一次。
+primary=""
+if [ -n "$new_root" ]; then
+    primary="$new_root"
+elif [ -n "$old_root" ] && [ -r "$old_root" ]; then
+    if [ -z "$auth_roots" ]; then
+        primary="$old_root"
+    else
+        while IFS= read -r cand; do
+            [ -n "$cand" ] || continue
+            if [ "$old_root" = "$cand" ] || inside "$old_root" "$cand"; then
+                primary="$old_root"
+                break
+            fi
+        done <<< "$auth_roots"
+    fi
+fi
+if [ -z "$primary" ]; then
+    while IFS= read -r cand; do
+        [ -n "$cand" ] || continue
+        [ -n "$primary" ] || primary="$cand"
+        if has_audio "$cand"; then
+            primary="$cand"
+            break
+        fi
+    done <<< "$auth_roots"
+fi
+[ -n "$primary" ] || primary="$old_root"
+
+new_roots="$(printf '%s\n' "$auth_roots" | merge_roots "$primary")"
+[ -n "$new_roots" ] || new_roots="$primary"
+[ -n "$new_port" ] || new_port="$old_port"
+
+if [ "$primary" != "$old_root" ]; then
+    log "音乐主目录 ${old_root} → ${primary}"
+fi
+
+# 值没变就不写盘也不重启：面板里只改端口、或只是打开一次设置页，都不该打断播放
+if [ "$primary" = "$old_root" ] && [ "$new_roots" = "$old_roots" ] && [ "$new_port" = "$old_port" ] && [ -f "$CONF_FILE" ]; then
+    log "音乐目录与端口均无变化（MUSIC_ROOT=${primary}），跳过重启"
     exit 0
 fi
 
-[ -n "$new_root" ] || new_root="$old_root"
-[ -n "$new_port" ] || new_port="$old_port"
-
 mkdir -p "$PKG_ETC" "$PKG_VAR"
 cat > "$CONF_FILE" <<CONF
-MUSIC_ROOT=${new_root}
+MUSIC_ROOT=${primary}
+MUSIC_ROOTS=${new_roots}
 PORT=${new_port}
 CONF
-log "已保存 MUSIC_ROOT=${new_root} PORT=${new_port}"
+log "已保存 MUSIC_ROOT=${primary} MUSIC_ROOTS=${new_roots} PORT=${new_port}"
 
-sync_port() {
-    local port="$1"
-    if [ -f "$UI_CONFIG" ]; then
-        if sed "s/\"port\"[[:space:]]*:[[:space:]]*\"[0-9]*\"/\"port\": \"${port}\"/" "$UI_CONFIG" > "${UI_CONFIG}.tmp" 2>/dev/null \
-            && mv "${UI_CONFIG}.tmp" "$UI_CONFIG"; then
-            log "桌面入口端口已同步为 ${port}"
-        else
-            rm -f "${UI_CONFIG}.tmp"
-            log "警告：桌面入口端口同步失败（${UI_CONFIG}）"
-        fi
-    fi
-    if [ -f "$MANIFEST_FILE" ]; then
-        if sed "s/^service_port=.*/service_port=${port}/" "$MANIFEST_FILE" > "${MANIFEST_FILE}.tmp" 2>/dev/null \
-            && mv "${MANIFEST_FILE}.tmp" "$MANIFEST_FILE"; then
-            log "manifest service_port 已同步为 ${port}"
-        else
-            rm -f "${MANIFEST_FILE}.tmp"
-            log "警告：manifest 端口同步失败（${MANIFEST_FILE}）"
-        fi
-    fi
-}
-sync_port "$new_port"
+# 桌面入口与运行期 manifest 都使用 ${wizard_port} 占位符（见 app/ui/config 与 manifest），
+# 由平台按向导字段渲染；这里只写 etc 配置，不回写 ui/config、不改 manifest 的 service_port，
+# 否则会把占位符换成一次性的数字，升级或再次改端口后入口就指错了。
 
 grant_read() {
     local dir="$1" user="$2"
@@ -128,12 +189,18 @@ grant_read() {
         log "警告：自动授权 ${dir} 未成功，请在 应用设置 → 允许访问的文件夹 里手动添加"
     fi
 }
-case "$new_root" in
-    /vol*|/mnt/*|/media/*) grant_read "$new_root" "$APP_USER" ;;
-    *) : ;;
-esac
 
-# 重启让新目录/新端口立刻生效
+old_ifs="$IFS"
+IFS=':'
+for one_root in $new_roots; do
+    case "$one_root" in
+        /vol*|/mnt/*|/media/*) grant_read "$one_root" "$APP_USER" ;;
+        *) : ;;
+    esac
+done
+IFS="$old_ifs"
+
+# 重启让新的目录集合 / 端口立刻生效
 if [ -x "$CMD_MAIN" ]; then
     "$CMD_MAIN" restart
 fi

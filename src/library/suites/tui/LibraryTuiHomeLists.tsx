@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalLibraryGroup, LocalPlaylist, LocalSong } from '../../../types';
+import { isNasLibraryMode, isNasLibraryUnconfigured } from '../../../services/nasLibrary';
 import type { LibraryAccountController } from '../../core/account/account.contract';
 import type { LibraryCollectionDescriptor } from '../../core/collection/collection.contract';
 import type { LibraryDirectoryBatchController, LibraryHiddenScope } from '../../core/directory/directory.contract';
@@ -248,13 +249,22 @@ export const LibraryTuiLocalList: React.FC<LibraryTuiListCommonProps & {
     );
 
     if (isEmptyLibrary) {
+        // 面板模式：这一行按钮其实是「选择音乐文件夹」，未授权时直接说清楚要去系统设置授权
+        const nasMode = isNasLibraryMode();
+        const unconfigured = nasMode && isNasLibraryUnconfigured();
+        const label = actionState.scan?.active
+            ? t('options.scanning')
+            : actionState.importingFolder
+                ? t('localMusic.importing')
+                : t(nasMode ? 'localMusic.selectMusicFolder' : 'localMusic.importFolder');
         return (
             <StatusText status="empty-library">
                 {fileInput}
-                <span>{t('localMusic.noLocalMusic')}</span>
+                <span>{t(unconfigured ? 'localMusic.noMusicFolderLinked' : 'localMusic.noLocalMusic')}</span>
+                {unconfigured ? <span className="opacity-60">{t('localMusic.noMusicFolderLinkedHint')}</span> : null}
                 {common.declaredActions.actions.includes('home-import-folder') ? (
                     <button type="button" disabled={importBusy} onClick={() => void homeActions.importFolder()} className="self-start opacity-70 hover:opacity-100 disabled:opacity-30">
-                        {`[${actionState.scan?.active ? t('options.scanning') : actionState.importingFolder ? t('localMusic.importing') : t('localMusic.importFolder')}]`}
+                        {`[${label}]`}
                     </button>
                 ) : null}
             </StatusText>

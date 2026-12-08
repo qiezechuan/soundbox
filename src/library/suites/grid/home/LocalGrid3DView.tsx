@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FileUp, FolderOpen, Loader2, Music, ListMusic, User, Disc3, RefreshCw, History, Tag } from 'lucide-react';
 import DesktopGrid3DSurface, { DesktopGrid3DAction } from './DesktopGrid3DSurface';
 import { LocalPlaylist, LocalSong, Theme } from '../../../../types';
+import { isNasLibraryMode, isNasLibraryUnconfigured } from '../../../../services/nasLibrary';
 import type { GridViewCollectionDescriptor } from '../../../../components/app/home/gridViewCollectionAdapters';
 import { useDebouncedFocusSync } from '../../../../hooks/useDebouncedFocusSync';
 import type { GridMapBatchConfig } from '../directory/GridMap';
@@ -186,17 +187,30 @@ export const LocalGrid3DView: React.FC<LocalGrid3DViewProps> = ({
 
     if (isEmptyLibrary) {
         const scanning = Boolean(actionState.scan?.active);
+        // 面板模式下「导入」其实是一次目录授权范围内的选择；平台一个目录都没授权时，
+        // 空态要直说「还没添加音乐文件夹」并给出授权入口，而不是让用户反复点按钮。
+        const nasMode = isNasLibraryMode();
+        const unconfigured = nasMode && isNasLibraryUnconfigured();
         return (
             <div className="w-full h-full flex flex-col items-center justify-center gap-4 opacity-60">
                 <Music size={64} />
-                <p className="text-lg">{t('localMusic.noLocalMusic')}</p>
+                <p className="text-lg">{t(unconfigured ? 'localMusic.noMusicFolderLinked' : 'localMusic.noLocalMusic')}</p>
+                {unconfigured && (
+                    <p className="max-w-md px-6 text-center text-xs leading-relaxed text-zinc-400">
+                        {t('localMusic.noMusicFolderLinkedHint')}
+                    </p>
+                )}
                 <button
                     onClick={() => void homeActions.importFolder()}
                     disabled={importBusy}
                     className="px-6 py-3 rounded-full transition-colors text-sm flex items-center gap-2 bg-white/10 hover:bg-white/20 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     {importBusy ? <Loader2 size={16} className="animate-spin" /> : <FolderOpen size={16} />}
-                    {scanning ? t('options.scanning') : actionState.importingFolder ? t('localMusic.importing') : t('localMusic.importFolder')}
+                    {scanning
+                        ? t('options.scanning')
+                        : actionState.importingFolder
+                            ? t('localMusic.importing')
+                            : t(nasMode ? 'localMusic.selectMusicFolder' : 'localMusic.importFolder')}
                 </button>
             </div>
         );

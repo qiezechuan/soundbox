@@ -21,6 +21,9 @@ interface NasLibraryResponse {
     scannedAt: number;
     scanning: boolean;
     songs: NasSongPayload[];
+    /** 后端没有任何可扫描的根目录（平台还没授权）时为 true。 */
+    needsSetup?: boolean;
+    error?: string | null;
 }
 
 interface NasSongPayload {
@@ -77,6 +80,14 @@ const coverUrlByAssetId = new Map<string, string>();
 let nasSnapshots: LocalLibrarySnapshot[] | null = null;
 let loadedRootName: string | null = null;
 let loadPromise: Promise<void> | null = null;
+/**
+ * 后端是否存在可扫描的音乐根目录。
+ * false：平台还没给本应用授权任何文件夹 —— 界面不该显示「导入文件夹 / 扫描」，
+ * 而应该直接引导去系统设置授权，否则用户点哪个按钮都只会得到「没权限」。
+ */
+let nasNeedsSetup = false;
+
+export const isNasLibraryUnconfigured = (): boolean => nasNeedsSetup;
 
 export const isNasLibraryMode = (): boolean => (
     typeof window !== 'undefined' && Boolean(window.__NAS_MUSIC__)
@@ -284,6 +295,7 @@ export const reloadNasLibrary = async (): Promise<void> => {
 };
 
 const applyLibrary = async (data: NasLibraryResponse) => {
+    nasNeedsSetup = Boolean(data.needsSetup);
     const rootName = data.rootName || 'Music';
     loadedRootName = rootName;
     const addedAt = Date.now();
@@ -351,6 +363,11 @@ export interface NasDirectoryListing {
     roots: NasDirectoryEntry[];
     /** 后端当前使用的曲库根目录。 */
     root: string;
+    /**
+     * true 表示平台还没给本应用授权任何文件夹（可浏览范围为空）。
+     * 这不是「读不到」，界面上要引导去授权，而不是显示「没有权限」让用户反复重试。
+     */
+    needsAuth?: boolean;
 }
 
 export type NasDirectoryErrorCode = 'forbidden' | 'missing' | 'failed';
@@ -367,7 +384,9 @@ export class NasDirectoryError extends Error {
 }
 
 const directoryErrorOf = (status: number): NasDirectoryError => {
-    if (status === 403) return new NasDirectoryError('forbidden', '文件夹没有读取权限，请先在「应用设置 → 可访问文件」里授权');
+    // 403 只可能来自「越出可访问范围」：音舱以独立用户运行，NAS 目录必须由平台授权后才可读。
+    // 文案要指向真正能解决问题的地方（系统设置里的应用授权），否则用户会以为应用自己就能开权限。
+    if (status === 403) return new NasDirectoryError('forbidden', '这个文件夹不在音舱的可访问范围内，需要先在「系统设置 → 应用 → 音舱 → 可访问文件」里授权');
     if (status === 404) return new NasDirectoryError('missing', '文件夹不存在或已被移除');
     return new NasDirectoryError('failed', '读取文件夹失败，请稍后重试');
 };
@@ -384,6 +403,7 @@ export const listNasDirectories = async (dirPath?: string): Promise<NasDirectory
         entries: Array.isArray(data.entries) ? data.entries : [],
         roots: Array.isArray(data.roots) ? data.roots : [],
         root: data.root || '',
+        needsAuth: Boolean((data as { needsAuth?: boolean }).needsAuth),
     };
 };
 
