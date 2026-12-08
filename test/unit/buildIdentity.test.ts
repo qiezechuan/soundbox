@@ -62,6 +62,12 @@ describe('resolveBuildKind', () => {
         expect(resolveBuildKind(upstreamCi)).toEqual({ kind: 'official', host: null });
     });
 
+    it('matches the official repository name case-insensitively', () => {
+        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'qiezechuan/yinyue' })).toEqual({ kind: 'official', host: null });
+        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'QieZeChuan/YINYUE' })).toEqual({ kind: 'official', host: null });
+        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: '  qiezechuan/Yinyue  ' })).toEqual({ kind: 'official', host: null });
+    });
+
     it('treats the documented deployments as self-hosted, including official Docker images', () => {
         expect(resolveBuildKind({ ...upstreamCi, APP_RELEASE_CHANNEL: 'docker' })).toEqual({ kind: 'self-hosted', host: 'docker' });
         expect(resolveBuildKind({ APP_RELEASE_CHANNEL: 'docker' })).toEqual({ kind: 'self-hosted', host: 'docker' });
