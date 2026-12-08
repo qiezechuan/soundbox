@@ -62,7 +62,11 @@ export function resolveBuildKind(env) {
   if (env.APP_RELEASE_CHANNEL?.trim().toLowerCase() === 'docker') return { kind: 'self-hosted', host: 'docker' };
   if (env.VERCEL === '1') return { kind: 'self-hosted', host: 'vercel' };
   if (env.CF_PAGES === '1' || env.WORKERS_CI === '1') return { kind: 'self-hosted', host: 'cloudflare' };
-  if (env.GITHUB_ACTIONS === 'true' && String(env.GITHUB_REPOSITORY ?? '').trim() === OFFICIAL_BUILD_REPO) {
+  // GitHub 返回的仓库显示名大小写可能与常量书写不一致，比较时统一转小写以免疫大小写差异。
+  if (
+    env.GITHUB_ACTIONS === 'true'
+    && String(env.GITHUB_REPOSITORY ?? '').trim().toLowerCase() === OFFICIAL_BUILD_REPO.toLowerCase()
+  ) {
     return { kind: 'official', host: null };
   }
   return { kind: 'unofficial', host: null };
