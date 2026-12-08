@@ -60,7 +60,7 @@ const ObsBrowserSourceApp: React.FC = () => {
         document.body.style.backgroundColor = 'transparent';
         document.documentElement.style.backgroundColor = 'transparent';
         document.body.style.overflow = 'hidden';
-        document.title = '音舱 OBS';
+        document.title = '音悦 OBS';
     }, []);
 
     useEffect(() => {

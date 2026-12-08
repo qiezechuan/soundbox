@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { getSizedCoverUrl } from '../utils/coverUrl';
 import { hasBlockingWindow } from '../utils/keyboardTargets';
 
-// 音舱只有本地封面（和可选的 Navidrome），没有需要单独升级到 HTTPS 的第三方 CDN。
+// 音悦只有本地封面（和可选的 Navidrome），没有需要单独升级到 HTTPS 的第三方 CDN。
 const toSafeUrl = (url?: string): string | undefined => url;
 
 // Carousel Item Component with safe blur animation

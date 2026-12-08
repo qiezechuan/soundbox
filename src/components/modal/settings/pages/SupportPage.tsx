@@ -22,8 +22,8 @@ const O = {
 
 export const OPTIONS: SettingsOptionDef[] = Object.values(O);
 
-const REPOSITORY_URL = 'https://github.com/qiezechuan/soundbox';
-const REPOSITORY_NAME = 'qiezechuan/soundbox';
+const REPOSITORY_URL = 'https://github.com/qiezechuan/Yinyue';
+const REPOSITORY_NAME = 'qiezechuan/Yinyue';
 const BILIBILI_NAME = 'space.bilibili.com/85502871';
 
 const SupportPage: React.FC = () => {

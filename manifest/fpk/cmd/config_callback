@@ -60,7 +60,7 @@ has_audio() {
         -o -iname '*.ogg' -o -iname '*.wav' -o -iname '*.wma' -o -iname '*.ape' \) -print -quit 2>/dev/null | grep -q .
 }
 
-# 面板里当前授权给音舱、且确实读得到的目录（每行一个）
+# 面板里当前授权给音悦、且确实读得到的目录（每行一个）
 list_auth_roots() {
     local p="" old_ifs="$IFS"
     IFS=':'

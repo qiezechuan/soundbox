@@ -1,7 +1,7 @@
 {
     ".url": {
         "soundbox.Application": {
-            "title": "音舱",
+            "title": "音悦",
             "icon": "images/icon_{0}.png",
             "type": "url",
             "protocol": "http",

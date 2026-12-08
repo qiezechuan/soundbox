@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 用飞牛官方 fnpack 把音舱打成 .fpk（官方目录树 + 官方签名，可直接上架开发者中心）
+# 用飞牛官方 fnpack 把音悦打成 .fpk（官方目录树 + 官方签名，可直接上架开发者中心）
 #
 # 用法：
 #   npm run build && bash manifest/build-fpk.sh
@@ -175,7 +175,7 @@ cat > "$APP_DIR/package.json" <<EOF
   "version": "${VERSION}",
   "private": true,
   "type": "module",
-  "description": "音舱 · 本地曲库播放器（fnOS 运行时外壳）"
+  "description": "音悦 · 本地曲库播放器（fnOS 运行时外壳）"
 }
 EOF
 

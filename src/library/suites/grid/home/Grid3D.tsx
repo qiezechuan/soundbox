@@ -330,7 +330,7 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                     {/* Left title and settings */}
                     <div className="flex items-center justify-start order-1 md:order-none">
                         <h1 className="text-2xl font-bold tracking-tight opacity-90 flex items-center gap-3">
-                            {/* 应用图标：public/icon.png（当前上架图标），跟在「音舱」二字前面。
+                            {/* 应用图标：public/icon.png（当前上架图标），跟在「音悦」二字前面。
                                 BASE_URL 保证 Electron（./）与网页/飞牛（/）两种基址都取得到。 */}
                             <img
                                 src={`${import.meta.env.BASE_URL}icon.png`}
@@ -339,7 +339,7 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                                 draggable={false}
                                 className="h-7 w-7 shrink-0 rounded-[8px] object-contain md:h-8 md:w-8 md:rounded-[9px]"
                             />
-                            音舱
+                            音悦
                         </h1>
                         <button
                             onClick={() => onOpenSettings?.('help')}

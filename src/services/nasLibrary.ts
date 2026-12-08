@@ -384,9 +384,9 @@ export class NasDirectoryError extends Error {
 }
 
 const directoryErrorOf = (status: number): NasDirectoryError => {
-    // 403 只可能来自「越出可访问范围」：音舱以独立用户运行，NAS 目录必须由平台授权后才可读。
+    // 403 只可能来自「越出可访问范围」：音悦以独立用户运行，NAS 目录必须由平台授权后才可读。
     // 文案要指向真正能解决问题的地方（系统设置里的应用授权），否则用户会以为应用自己就能开权限。
-    if (status === 403) return new NasDirectoryError('forbidden', '这个文件夹不在音舱的可访问范围内，需要先在「系统设置 → 应用 → 音舱 → 可访问文件」里授权');
+    if (status === 403) return new NasDirectoryError('forbidden', '这个文件夹不在音悦的可访问范围内，需要先在「系统设置 → 应用 → 音悦 → 可访问文件」里授权');
     if (status === 404) return new NasDirectoryError('missing', '文件夹不存在或已被移除');
     return new NasDirectoryError('failed', '读取文件夹失败，请稍后重试');
 };

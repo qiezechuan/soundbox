@@ -2,7 +2,7 @@
 
 ## 上游来源
 
-本项目（soundbox / 音舱）派生自：
+本项目（soundbox / 音悦）派生自：
 
 - **项目**：folia-web
 - **仓库**：https://github.com/folia-ce/folia-web

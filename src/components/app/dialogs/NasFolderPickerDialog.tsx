@@ -89,7 +89,7 @@ const NasFolderPickerDialog: React.FC = () => {
     const currentPath = listing?.path || '';
     // 平台一个文件夹都没授权：这不是权限错误，是还没配置，界面要给的是「去哪配」而不是「重试」
     const needsAuth = Boolean(listing?.needsAuth);
-    // 已授权给音舱的全部文件夹：多个时会合并扫成一个曲库，这里只作为浏览入口
+    // 已授权给音悦的全部文件夹：多个时会合并扫成一个曲库，这里只作为浏览入口
     const authRoots = listing?.roots ?? [];
     const parent = listing?.parent ?? null;
 

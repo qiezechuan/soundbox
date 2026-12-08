@@ -444,7 +444,7 @@ export async function scanLibrary({ force = false } = {}) {
 
             // 目录读不到（权限 / 不存在）时不能静默当成"空曲库"，否则用户只看到"扫描不出来"。
             if (entries.length === 0 && walkStats.unreadable > 0) {
-                libraryState.error = `音乐目录无法读取（${walkStats.firstError}），请确认路径存在、且已在应用设置里给音舱授权该文件夹`;
+                libraryState.error = `音乐目录无法读取（${walkStats.firstError}），请确认路径存在、且已在应用设置里给音悦授权该文件夹`;
                 log(`警告：${libraryState.error}`);
             }
 
@@ -521,7 +521,7 @@ async function bootstrapLibrary() {
 // ---------------------------------------------------------------------------
 //
 // fnOS 以 package 用户跑本应用，NAS 上的个人 / 共享目录默认不可读，必须先在
-// 「系统设置 → 应用 → 音舱 → 可访问文件」授权一次；授权结果由平台注入
+// 「系统设置 → 应用 → 音悦 → 可访问文件」授权一次；授权结果由平台注入
 // TRIM_DATA_ACCESSIBLE_PATHS（':' 分隔）。所以这里的目录浏览器只能在这几个根之内活动，
 // 它不是「绕过授权」，而是让用户不用记路径、不用来回跳设置页。
 
@@ -673,7 +673,7 @@ async function healMusicRoots() {
 
     applyMusicRoots([]);
     libraryState.error = 'no-music-root';
-    log('没有可用的音乐目录：平台还没给音舱授权文件夹（系统设置 → 应用 → 音舱 → 可访问文件）');
+    log('没有可用的音乐目录：平台还没给音悦授权文件夹（系统设置 → 应用 → 音悦 → 可访问文件）');
 }
 
 /** 把曲库根切到指定的单个目录（应用内「音乐文件夹设置」点选），清掉按旧相对路径建的所有索引与缓存。 */
