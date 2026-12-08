@@ -70,7 +70,7 @@ describe('dispatchSearchTrackAction', () => {
         expect(onNavidrome).toHaveBeenCalledWith(navidromeData);
     });
 
-    // soundbox 没有一个在线平台，所以「这首歌下架了」只能由某个平台自己说；
+    // yinyue 没有一个在线平台，所以「这首歌下架了」只能由某个平台自己说；
     // 这里挂一个临时平台，钉住这条路还在：平台说下架，播放与入队都不发生。
     it('blocks the songs a platform reports as taken down', () => {
         const provider: OnlineMusicProvider = {

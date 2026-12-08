@@ -4,7 +4,7 @@
 # 用法：
 #   npm run build && bash manifest/build-fpk.sh
 #   bash manifest/build-fpk.sh --skip-build
-#   bash manifest/build-fpk.sh --arch arm --out ./dist-fpk/soundbox-arm.fpk
+#   bash manifest/build-fpk.sh --arch arm --out ./dist-fpk/yinyue-arm.fpk
 #   bash manifest/build-fpk.sh --nosign          # 仅本地调试，产物不能上架
 #   bash manifest/build-fpk.sh --key ./developer.key --cert ./developer.crt
 #
@@ -28,7 +28,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SHELL_DIR="${SCRIPT_DIR}/fpk"
 
-APPNAME="soundbox"
+APPNAME="yinyue"
 ARCH="all"
 VERSION=""
 OUT_PATH=""

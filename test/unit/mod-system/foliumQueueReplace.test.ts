@@ -186,7 +186,7 @@ describe('replaceQueue: the calls the service refuses', () => {
 });
 
 describe('replaceQueue: a replacement', () => {
-    // soundbox：队列照 ref 原样收，不改写歌曲，也不因为有平台说下架就丢——这里用一首
+    // yinyue：队列照 ref 原样收，不改写歌曲，也不因为有平台说下架就丢——这里用一首
     // 带着下架标记的在线歌钉住「队列原样收下」这件事。
     it('puts the very songs behind the refs in, in order, duplicates included, and plays nothing', async () => {
         render();

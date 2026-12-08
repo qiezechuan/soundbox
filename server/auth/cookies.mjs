@@ -4,7 +4,7 @@
 // 为什么必须靠 Cookie 也能鉴权：<audio src> / <img src> 是浏览器自己发的请求，
 // 前端没法给它加 Authorization 头，所以音频流、封面只能靠 Cookie 带上会话。
 
-export const SESSION_COOKIE_NAME = 'soundbox_session';
+export const SESSION_COOKIE_NAME = 'yinyue_session';
 
 const stripQuotes = (value) => value.replace(/^"(.*)"$/, '$1').trim();
 

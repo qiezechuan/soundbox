@@ -12,7 +12,7 @@ import { getPlaybackSongKey } from '@/utils/appPlaybackGuards';
 import type { SongResult } from '@/types';
 
 // test/unit/onlineMusic/resourceCache.test.ts
-// soundbox：资源缓存的 key 只剩「类型 + 歌曲」一种，旧的平台专用 key 不再写入也没有可迁移的东西，
+// yinyue：资源缓存的 key 只剩「类型 + 歌曲」一种，旧的平台专用 key 不再写入也没有可迁移的东西，
 // 所以这里钉的是「只认这一个 key」和「另一档位的副本仍然让路」。
 
 vi.mock('@/services/db', () => ({

@@ -8,7 +8,7 @@ import {
 
 describe('lyric source priority', () => {
     it('defaults to AMLL DB and retains every fallback exactly once', () => {
-        // soundbox 只剩 AMLL DB 一个歌词源，所以它既是默认也是首选。
+        // yinyue 只剩 AMLL DB 一个歌词源，所以它既是默认也是首选。
         expect(buildLyricSourceOrder()).toEqual(['amll', 'netease', 'qq', 'kugou', 'qishui', 'spotify', 'appleMusic']);
         expect(buildLyricSourceOrder('amll')).toEqual(['amll', 'netease', 'qq', 'kugou', 'qishui', 'spotify', 'appleMusic']);
         expect(buildLyricSourceOrder('qq')).toEqual(['qq', 'netease', 'amll', 'kugou', 'qishui', 'spotify', 'appleMusic']);

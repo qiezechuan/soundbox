@@ -77,7 +77,7 @@ declare global {
     mimeType?: string | null;
   }
 
-  /** soundbox：纯本地曲库，不注册任何在线 provider；保留占位以兼容旧类型引用。 */
+  /** yinyue：纯本地曲库，不注册任何在线 provider；保留占位以兼容旧类型引用。 */
 
   interface ElectronAudioCacheStats {
     size: number;

@@ -50,7 +50,7 @@ const otherSong: SongResult = {
 const ref = <T,>(value: T) => ({ current: value });
 
 // QQ mints a fresh vkey/guid per request, so consecutive refreshes of one file differ only in query.
-// soundbox：串流地址来自用户自己的服务器（Navidrome 之类），query 里的令牌每次刷新都换。
+// yinyue：串流地址来自用户自己的服务器（Navidrome 之类），query 里的令牌每次刷新都换。
 const streamUrl = (vkey: string) =>
     `https://nas.test/stream/abc.mp3?guid=${vkey}&vkey=${vkey}&uin=1&fromtag=8`;
 

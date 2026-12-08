@@ -20,7 +20,7 @@ describe('album cover art', () => {
         expect(items.map(item => item.coverArt)).toEqual(Array(3).fill({ mode: 'mosaic', url: 'c.jpg?param=512y512' }));
     });
 
-    // soundbox：封面主机不再按平台改写，判断只看地址本身。
+    // yinyue：封面主机不再按平台改写，判断只看地址本身。
     it('makes a mosaic when the tracks carry more than one cover address', () => {
         const path = 'covers/album-2992200.jpg';
         const items = assignAlbumCoverArt(

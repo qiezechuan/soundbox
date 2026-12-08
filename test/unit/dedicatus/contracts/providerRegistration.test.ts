@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { IPC_CHANNELS } from '../../../../dev/dedicatus/ipcChannels.mjs';
 
 // test/unit/dedicatus/contracts/providerRegistration.test.ts
-// D122：soundbox 是纯本地曲库播放器，不登记任何在线平台。这条契约因此反过来守：
+// D122：yinyue 是纯本地曲库播放器，不登记任何在线平台。这条契约因此反过来守：
 // providerRegistry.ts 里不许再出现 `registerOnlineMusicProvider(xxxProvider);` 这种平台注册，
 // 桌面端也不许再出现 electron/<平台>/ 的桥、<平台>-api-request 通道或 src 里指向平台实现的 import。
 // 原来“登记了就要到处都登记”的那套在零平台下是空转，改成这样才拦得住平台悄悄回来。
@@ -12,7 +12,7 @@ import { IPC_CHANNELS } from '../../../../dev/dedicatus/ipcChannels.mjs';
 const ROOT = path.resolve(__dirname, '../../../..');
 const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8');
 
-/** 曾经内置、soundbox 不再要的平台 id。 */
+/** 曾经内置、yinyue 不再要的平台 id。 */
 const PLATFORM_IDS = ['netease', 'kugou', 'qq', 'spotify', 'ytm', 'qishui', 'bodian', 'appleMusic', 'fnmusic'];
 
 /** providerRegistry.ts 里仍在按平台写法注册的 id（`registerOnlineMusicProvider(neteaseProvider)` → netease）。 */

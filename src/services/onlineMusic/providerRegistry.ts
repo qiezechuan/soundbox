@@ -5,7 +5,7 @@ import { getPlaybackSourceRef } from '../../utils/appPlaybackGuards';
 
 // src/services/onlineMusic/providerRegistry.ts
 
-// soundbox: 纯本地曲库播放器，不注册任何在线 provider。
+// yinyue: 纯本地曲库播放器，不注册任何在线 provider。
 // 注册表 API 与 omni 签名完整保留（编译期兼容、UI 调用不报错），
 // 但运行时 provider 列表恒为空，所有在线能力天然失效。
 const providers = new Map<OnlineProviderId, OnlineMusicProvider>();

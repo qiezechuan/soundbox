@@ -132,7 +132,7 @@ describe('checkRecommendationPreferenceChanges', () => {
 describe('omni recommendation preferences', () => {
     const activate = (id: string) => useOnlineProviderAccountStore.getState().setActiveProviderId(id);
 
-    // soundbox 不注册内置平台，所以这里自己挂一个「有推荐、但没声明偏好能力」的 provider。
+    // yinyue 不注册内置平台，所以这里自己挂一个「有推荐、但没声明偏好能力」的 provider。
     it('offers nothing for a registered provider that does not declare them', () => {
         registerOnlineMusicProvider(provider(otherProviderId, false, {} as OnlineRecommendationProvider));
         const declared = listOnlineMusicProviders().filter(registered => !providerSupports(registered, 'recommendationPreferences'));

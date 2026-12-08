@@ -1,4 +1,4 @@
-# soundbox · 音悦
+# yinyue · 音悦
 
 **装在飞牛 fnOS 上的本地音乐库播放器** —— 扫描你 NAS 上的音乐目录，就地播放。不联网、不上传、不碰任何音乐平台接口。
 
@@ -169,13 +169,13 @@ chmod +x fnpack && mv fnpack ~/bin/fnpack
 
 ```bash
 npm run build                    # 生成 dist/（需要 Node 24）
-bash manifest/build-fpk.sh       # 产出 soundbox.fpk
+bash manifest/build-fpk.sh       # 产出 yinyue.fpk
 bash manifest/test-fpk.sh        # 本地模拟安装：解包 → 启停 → 接口断言
 ```
 
 `build-fpk.sh` 按官方目录树铺出 `manifest` / `ICON.PNG` / `ICON_256.PNG` / `app/` / `cmd/` /
 `config/` / `wizard/`（桌面入口在 `app/ui`，`dist/`、`server/`、`music-metadata` 的依赖闭包
-14 个纯 JS 包约 1 MB 一起进 `app/`），再交给 `fnpack build` 打成 `soundbox.fpk`（约 13 MB）。
+14 个纯 JS 包约 1 MB 一起进 `app/`），再交给 `fnpack build` 打成 `yinyue.fpk`（约 13 MB）。
 常用参数：
 
 | 参数 | 说明 |
@@ -210,7 +210,7 @@ bash manifest/build-fpk.sh
 
 ### 安装与使用
 
-1. 飞牛应用中心 → **手动安装** → 选 `soundbox.fpk`
+1. 飞牛应用中心 → **手动安装** → 选 `yinyue.fpk`
 2. 应用中心会按 manifest 的 `install_dep_apps=nodejs_v24` 自动装好 Node 运行时
 3. 向导只让你确认 Web 端口（默认 `8099`）；音乐目录不在向导里填，装好后到
    **系统设置 → 应用 → 音悦 → 应用设置 → 可访问文件 → ＋添加** 点选音乐文件夹，
@@ -218,8 +218,8 @@ bash manifest/build-fpk.sh
 
 装好后可在应用设置里改目录，改完自动重启并重扫；面板模式下也可直接在应用内浏览目录树选择音乐文件夹。
 
-服务挂在根路径 `http://<NAS>:8099/`（同时注册统一网关 `/app/soundbox`），曲库缓存在应用 `var/` 目录
-（重启不重扫），配置在 `etc/soundbox.conf`。
+服务挂在根路径 `http://<NAS>:8099/`（同时注册统一网关 `/app/yinyue`），曲库缓存在应用 `var/` 目录
+（重启不重扫），配置在 `etc/yinyue.conf`。
 
 ### 发版与版本号
 

@@ -3,7 +3,7 @@
 # 桌面图标走飞牛统一网关（见 app/ui/config），与端口无关，因此不再改 ui/config。
 # 向导字段 wizard_music_root / wizard_port 由应用中心以同名环境变量注入。
 
-APPNAME="soundbox"
+APPNAME="yinyue"
 APP_USER="$APPNAME"
 PKG_APPDEST="${TRIM_APPDEST:-/var/apps/${APPNAME}/target}"
 PKG_ETC="${TRIM_PKGETC:-${TRIM_ETC:-/var/apps/${APPNAME}/etc}}"
@@ -16,7 +16,7 @@ CMD_MAIN="$(dirname "$0")/main"
 DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
 DEFAULT_PORT="8099"
 
-log() { printf '[soundbox-config] %s\n' "$*"; }
+log() { printf '[yinyue-config] %s\n' "$*"; }
 
 strip_slash() {
     local v="$1"

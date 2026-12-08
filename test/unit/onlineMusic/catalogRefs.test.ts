@@ -29,7 +29,7 @@ describe('online catalog references', () => {
 });
 
 // #1058：专辑页头的歌手只有真能打开的才可点；拿不到真实 id 时填的占位 id 不当真。
-// soundbox：哪个平台「只认 ref」现在由 provider 自己声明的 catalog 能力决定，不再按平台名写死，
+// yinyue：哪个平台「只认 ref」现在由 provider 自己声明的 catalog 能力决定，不再按平台名写死，
 // 所以这里用两个假 provider 把两条分支各走一遍。
 describe('collection artist catalog ids', () => {
     const provider = (id: string, catalog?: unknown) => registerOnlineMusicProvider({

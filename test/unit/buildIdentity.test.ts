@@ -77,7 +77,7 @@ describe('resolveBuildKind', () => {
     });
 
     it('marks fork CI and local builds as unofficial', () => {
-        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'someone/soundbox' }).kind).toBe('unofficial');
+        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'someone/yinyue' }).kind).toBe('unofficial');
         expect(resolveBuildKind({ GITHUB_REPOSITORY: 'qiezechuan/yinyue' }).kind).toBe('unofficial');
         expect(resolveBuildKind({ FOLIA_BUILD_REPO: 'chthollyphile/folia-major' }).kind).toBe('unofficial');
         expect(resolveBuildKind({}).kind).toBe('unofficial');

@@ -4,7 +4,7 @@ import { sameArtwork, standInHandoverKind } from '@/library/suites/grid/transiti
 // test/unit/collectionOpenMorph/standInHandover.test.ts
 
 describe('sameArtwork', () => {
-    // soundbox 不再按平台主机名改写封面地址：平台封面的两种尺寸就是两张图，只有本来同一个地址才算一张。
+    // yinyue 不再按平台主机名改写封面地址：平台封面的两种尺寸就是两张图，只有本来同一个地址才算一张。
     it('does not fold two provider cover URLs into one picture', () => {
         const cover = 'https://p1.music.126.net/6y-UleORITEDbvrOLV0Q8A==/5639395138885805.jpg';
         expect(sameArtwork(`${cover}?param=300y300`, `${cover}?param=512y512`)).toBe(false);

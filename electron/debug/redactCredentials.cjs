@@ -7,7 +7,7 @@
 
 const REDACTED = '<redacted>';
 
-// soundbox：纯本地，没有平台账号也就没有平台 Cookie；原来按 electron/<平台>/credentialCookies.cjs
+// yinyue：纯本地，没有平台账号也就没有平台 Cookie；原来按 electron/<平台>/credentialCookies.cjs
 // 收集 Cookie 名的那条规则跟着平台目录一起没了。地址里的 cookie= 与 Cookie 头照样照上面换掉。
 
 const RULES = [

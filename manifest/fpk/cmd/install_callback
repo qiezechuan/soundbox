@@ -2,7 +2,7 @@
 # 安装后：写配置（音乐目录 + 端口）、把端口同步到桌面入口与 manifest、给音乐目录授只读权限
 # 向导字段 wizard_music_root / wizard_port 由应用中心以同名环境变量注入。
 
-APPNAME="soundbox"
+APPNAME="yinyue"
 APP_USER="$APPNAME"
 PKG_APPDEST="${TRIM_APPDEST:-/var/apps/${APPNAME}/target}"
 PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APPNAME}/var}"
@@ -13,7 +13,7 @@ MANIFEST_FILE="$(dirname "$PKG_APPDEST")/manifest"
 DEFAULT_MUSIC_ROOT="/vol1/1000/Music"
 DEFAULT_PORT="8099"
 
-log() { printf '[soundbox-install] %s\n' "$*"; }
+log() { printf '[yinyue-install] %s\n' "$*"; }
 
 # 同一目录的两种写法必须落到同一个值上，否则服务端缓存比对会误判成"换目录"而反复重扫
 strip_slash() {
@@ -89,7 +89,7 @@ MUSIC_ROOT_VALUE="$(strip_slash "${wizard_music_root:-${music_root:-${MUSIC_ROOT
 MUSIC_ROOTS_VALUE=""
 
 # ---------- 端口 ----------
-PORT_VALUE="${wizard_port:-${TRIM_SERVICE_PORT:-${SOUNDBOX_PORT:-${port:-}}}}"
+PORT_VALUE="${wizard_port:-${TRIM_SERVICE_PORT:-${YINYUE_PORT:-${port:-}}}}"
 case "$PORT_VALUE" in
     ''|*[!0-9]*) PORT_VALUE="$DEFAULT_PORT" ;;
 esac
@@ -183,7 +183,7 @@ log "写入配置 ${CONF_FILE}（MUSIC_ROOT=${MUSIC_ROOT_VALUE} MUSIC_ROOTS=${MU
 # 否则会把占位符换成一次性的数字，升级或再次改端口后入口就指错了。
 
 # ---------- 给音乐目录授只读权限 ----------
-# 应用以 soundbox 用户运行（run-as=package），NAS 个人目录默认 700 属于管理员，
+# 应用以 yinyue 用户运行（run-as=package），NAS 个人目录默认 700 属于管理员，
 # 不授权就会 EACCES、曲库恒为 0 首。只加只读，不加写权限。
 grant_read() {
     local dir="$1" user="$2"

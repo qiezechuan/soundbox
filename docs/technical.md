@@ -95,7 +95,7 @@ windowrule {
 
 ### 后端 API
 
-本分支（soundbox）已剥离全部在线音源，不再需要部署任何第三方音乐 API 服务：
+本分支（yinyue）已剥离全部在线音源，不再需要部署任何第三方音乐 API 服务：
 
 - Web 版是纯静态站点，`server/static-server.mjs` 只负责托管 `dist` 与 SPA 回退；
 - 可选的 `backend` 容器只提供 AI 主题生成与歌词分词（`/api/generate-theme`、`/api/generate-theme_openai`、`/api/segment-lyrics`）；

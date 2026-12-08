@@ -183,7 +183,7 @@ describe('the shared files know no platform', () => {
     // One platform's rule stays with the platform: what a platform's own code means is said in
     // its folder. A platform id or an import of an adapter in a shared file is a rule that left.
     it('name no built-in platform and import nothing from a platform', async () => {
-        // soundbox 一个在线平台都没登记：这份名单是空的，所以下面逐个平台名的检查是空集，
+        // yinyue 一个在线平台都没登记：这份名单是空的，所以下面逐个平台名的检查是空集，
         // 真正守的是“共享文件里一个平台名都不许出现”。
         const ids = listOnlineMusicProviders().map(provider => provider.id);
         expect(ids).toEqual([]);

@@ -27,7 +27,7 @@ describe('resolveGridViewContextTracks', () => {
         )).toBe(allPlayableTracks);
     });
 
-    // soundbox：没有在线平台会在背后说某首歌下架了，可见的曲目就是可用的曲目。
+    // yinyue：没有在线平台会在背后说某首歌下架了，可见的曲目就是可用的曲目。
     it('uses the visible tracks when a filter is active', () => {
         const alpha = buildTrack(1, 'Alpha');
         const unavailable = buildTrack(2, 'Unavailable', true);

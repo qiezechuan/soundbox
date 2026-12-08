@@ -40,7 +40,7 @@ const LoginScreen: React.FC = () => {
     };
 
     return (
-        <AuthScaffold footer={`SOUNDBOX · ${t('auth.footerAccountStoredOnNas')}`}>
+        <AuthScaffold footer={`YINYUE · ${t('auth.footerAccountStoredOnNas')}`}>
             <AuthBrand />
 
             {message ? <AuthAlert>{message}</AuthAlert> : null}

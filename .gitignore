@@ -111,7 +111,7 @@ public/nebbia-strokes.json
 .coven/
 # ignore workbuddy
 .workbuddy/
-# --- soundbox ---
+# --- yinyue ---
 .nas-cache/
 server/.cache/
 *.fpk

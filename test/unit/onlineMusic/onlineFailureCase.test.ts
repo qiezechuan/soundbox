@@ -134,7 +134,7 @@ describe('the shared folder knows no platform', () => {
     // One platform's rule stays with the platform: what a platform's own code means is said in its folder.
     it('names no built-in platform and imports nothing from a platform', async () => {
         const ids = listOnlineMusicProviders().map(provider => provider.id);
-        // soundbox 不注册任何内置平台：共享文件里也就不可能再出现平台名。
+        // yinyue 不注册任何内置平台：共享文件里也就不可能再出现平台名。
         expect(ids).toEqual([]);
         const folder = 'src/services/onlineMusic/failure';
         const files = await readdir(folder);

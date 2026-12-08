@@ -5,7 +5,7 @@ import { registerOnlineMusicProvider, unregisterOnlineMusicProvider } from '../.
 import { OnlineProviderError, type OnlineMusicProvider } from '../../../src/types/onlineMusic';
 
 // A refused like or playlist addition says what failed and, where the error tells it, why.
-// soundbox 不注册内置平台：平台名来自 provider 自己的 displayName，这里挂一个来验文案。
+// yinyue 不注册内置平台：平台名来自 provider 自己的 displayName，这里挂一个来验文案。
 const providerId = 'mutation-test';
 const platform = 'Test Platform';
 registerOnlineMusicProvider({

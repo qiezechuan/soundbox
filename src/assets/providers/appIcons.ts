@@ -1,7 +1,7 @@
 import foliaIcon from './folia.svg';
 
 // src/assets/providers/appIcons.ts
-// soundbox: the online platforms are stripped, so only the app's own icon is left. The mapping and
+// yinyue: the online platforms are stripped, so only the app's own icon is left. The mapping and
 // the accessor stay, so callers do not need to know that the table is empty.
 
 export const PROVIDER_APP_ICONS: Record<string, string> = {};

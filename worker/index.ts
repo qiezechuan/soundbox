@@ -3,7 +3,7 @@ import { handleGenerateOpenAITheme } from './generate-theme_openai.ts';
 import { handleSegmentLyrics } from './segment-lyrics.ts';
 
 // worker/index.ts
-// soundbox 是纯本地曲库播放器：这个 Worker 只负责静态资源与三条 AI 文本接口，
+// yinyue 是纯本地曲库播放器：这个 Worker 只负责静态资源与三条 AI 文本接口，
 // 不再有任何在线音源（QQ / 酷狗 / 网易云）的转发路由。门禁 ci/checkOffline.ts 会扫这个目录。
 
 type Env = {

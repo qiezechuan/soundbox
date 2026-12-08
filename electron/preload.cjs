@@ -187,7 +187,7 @@ contextBridge.exposeInMainWorld('electron', {
     testAiConnection: (settings) => ipcRenderer.invoke('ai-test-connection', settings),
     listAiModels: (settings) => ipcRenderer.invoke('ai-list-models', settings),
     fetchLyricProxy: (url, init) => ipcRenderer.invoke('lyric-proxy-fetch', url, init),
-    // 音悦（soundbox）：在线音源与本机内嵌的第三方 API 后端已移除，主进程不再暴露对应通道。
+    // 音悦（yinyue）：在线音源与本机内嵌的第三方 API 后端已移除，主进程不再暴露对应通道。
     minimizeWindow: () => ipcRenderer.invoke('window-minimize'),
     toggleMaximizeWindow: () => ipcRenderer.invoke('window-toggle-maximize'),
     toggleFullscreenWindow: () => ipcRenderer.invoke('window-toggle-fullscreen'),

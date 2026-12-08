@@ -72,7 +72,7 @@ describe('search collection adapters', () => {
         }));
     });
 
-    // soundbox：没有在线平台可问，在线歌曲的集合只能用歌曲自己带的显示 id 拼出来，
+    // yinyue：没有在线平台可问，在线歌曲的集合只能用歌曲自己带的显示 id 拼出来，
     // 平台名照 sourceRef 原样带过，不再有平台侧解析这一步。
     it('makes an online collection from the display ids while no platform is registered', async () => {
         const track: UnifiedSong = {

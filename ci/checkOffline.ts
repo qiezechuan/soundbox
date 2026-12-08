@@ -1,5 +1,5 @@
 // ci/checkOffline.ts
-// 零在线音源门禁：soundbox 是纯本地曲库播放器，源码与打包产物里都不该再出现任何在线音乐平台的主机名。
+// 零在线音源门禁：yinyue 是纯本地曲库播放器，源码与打包产物里都不该再出现任何在线音乐平台的主机名。
 //   node ci/checkOffline.ts                扫 src/、electron/、shared/、api/
 //   node ci/checkOffline.ts --dist dist    扫 vite build 的产物
 // 命中输出 文件:行 与原因，退出码 1；命中被 allowlist 放行时只提示。
@@ -33,7 +33,7 @@ const BINARY_EXTENSIONS = new Set([
 export interface ForbiddenHost {
     /** 原始写法，出现在报告里。 */
     host: string;
-    /** 为什么不能在 soundbox 里出现。 */
+    /** 为什么不能在 yinyue 里出现。 */
     reason: string;
 }
 
@@ -195,7 +195,7 @@ function main(): void {
         return;
     }
     for (const finding of findings) console.error(`违规  ${formatFinding(finding)}`);
-    console.error(`\n共 ${findings.length} 处在 ${dirs.join('、')} 内引用了在线音乐平台主机名，soundbox 不允许出现。`);
+    console.error(`\n共 ${findings.length} 处在 ${dirs.join('、')} 内引用了在线音乐平台主机名，yinyue 不允许出现。`);
     process.exitCode = 1;
 }
 

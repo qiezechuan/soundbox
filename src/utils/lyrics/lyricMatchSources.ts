@@ -12,7 +12,7 @@ import { LYRIC_SOURCE_IDS, getLyricSource, isLyricSourceUnserved } from './lyric
 // src/utils/lyrics/lyricMatchSources.ts
 // How each lyric source of lyricSources.ts is searched and fetched: for the match windows, for
 // the automatic pick and for the metadata search.
-// soundbox: all provider-backed sources are now no-op stubs; AMLL DB and LRCLIB remain functional.
+// yinyue: all provider-backed sources are now no-op stubs; AMLL DB and LRCLIB remain functional.
 
 const AMLL_DB_SEARCH_PAGE_SIZE = 50;
 const AMLL_DB_MAX_RESULTS = 20;
@@ -63,19 +63,19 @@ export interface LyricSourceAccess {
 }
 
 // A source that needs an account is a source only while one is signed in.
-// soundbox: no providers registered, so configured-provider sources never offered;
+// yinyue: no providers registered, so configured-provider sources never offered;
 // account-only sources also unavailable until offline support lands.
 export const isLyricMatchSourceOffered = (source: LyricProviderSource): boolean => {
     if (isLyricSourceUnserved(source)) {
-        // soundbox: its own platform service is not in this build, so it is never asked.
+        // yinyue: its own platform service is not in this build, so it is never asked.
         return false;
     }
     const entry = getLyricSource(source);
     if (entry.needsConfiguredProvider) {
-        // soundbox: no provider is ever registered, so these sources are off.
+        // yinyue: no provider is ever registered, so these sources are off.
         return false;
     }
-    // soundbox: no account store integration, treat as unauthenticated.
+    // yinyue: no account store integration, treat as unauthenticated.
     return !entry.needsAccount;
 };
 
@@ -115,7 +115,7 @@ async function fetchAmllDbCandidateLyrics(song: SongResult): Promise<LyricSource
     }
     const fetchedLyrics = await fetchAmllDbLyrics(platform, getAmllDbMusicIds(platform, song));
     const lyrics = hasRenderableLyrics(fetchedLyrics) ? fetchedLyrics : null;
-    // soundbox: no registered provider, chorus range lookup yields none.
+    // yinyue: no registered provider, chorus range lookup yields none.
     const chorusRanges: ChorusRange[] = [];
 
     return {
@@ -162,7 +162,7 @@ async function fetchLrclibCandidateLyrics(song: SongResult): Promise<LyricSource
 
 // A platform source is searched and fetched through the provider registered under its id, and
 // knows a song by its id.
-// soundbox: no provider is ever registered, so this always yields an empty result set.
+// yinyue: no provider is ever registered, so this always yields an empty result set.
 const platformAccess = (providerId: LyricProviderSource): LyricSourceAccess => ({
     search: async () => [],
     fetch: async () => null,
@@ -170,7 +170,7 @@ const platformAccess = (providerId: LyricProviderSource): LyricSourceAccess => (
 });
 
 // Where a source differs from that. A source with no entry here is reached as its platform alone.
-// soundbox: only AMLL DB keeps a working fetcher; platform entries stay for typing only.
+// yinyue: only AMLL DB keeps a working fetcher; platform entries stay for typing only.
 const OWN_ACCESS: Partial<Record<LyricProviderSource, Partial<LyricSourceAccess>>> = {
     netease: {},
     // AMLL DB is searched through its own API, by the words typed like the platforms (#515).
@@ -188,7 +188,7 @@ const OWN_ACCESS: Partial<Record<LyricProviderSource, Partial<LyricSourceAccess>
             return Number.isSafeInteger(id) && id > 0 ? id : null;
         },
     },
-    // soundbox: QQ's own lyric service is gone with the online layer; only its song key remains.
+    // yinyue: QQ's own lyric service is gone with the online layer; only its song key remains.
     qq: {
         search: async () => [],
         fetch: async () => null,
