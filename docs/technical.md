@@ -132,7 +132,7 @@ GET http://127.0.0.1:32109/v1/lyric
 
 如果你希望快速上线 Web 版本，可以直接通过下方入口创建 Vercel 项目：
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/qiezechuan/Yinyue)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/qiezechuan/yinyue)
 
 部署完成后，请在 Vercel 项目设置中补齐环境变量。
 

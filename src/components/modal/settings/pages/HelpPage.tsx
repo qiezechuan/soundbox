@@ -19,8 +19,8 @@ import { ChinaDrivesRow } from './ChinaDrivesRow';
 // and hands it the two dialogs it opens.
 
 // 社区仓库（folia-ce/folia-web）：本站 folia-ce.cn 的部署来源；同步上游时别让链接被带回上游原版。
-const REPOSITORY_URL = 'https://github.com/qiezechuan/Yinyue';
-const REPOSITORY_NAME = 'qiezechuan/Yinyue';
+const REPOSITORY_URL = 'https://github.com/qiezechuan/yinyue';
+const REPOSITORY_NAME = 'qiezechuan/yinyue';
 // 「问题反馈」按钮跳这个仓库的 issue 页：版本行整行可复制，用户把它和复现步骤一起贴过去。
 const ISSUES_URL = `${REPOSITORY_URL}/issues`;
 // 歌词数据来自这两个公开库，两个地址与设置里「歌词来源」页脚注的是同一对。
