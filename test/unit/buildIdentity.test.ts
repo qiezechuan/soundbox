@@ -56,7 +56,7 @@ describe('normalizeBuildCommit', () => {
 });
 
 describe('resolveBuildKind', () => {
-    const upstreamCi = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'qiezechuan/Yinyue' };
+    const upstreamCi = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'qiezechuan/yinyue' };
 
     it('only treats GitHub Actions runs of this repository as official', () => {
         expect(resolveBuildKind(upstreamCi)).toEqual({ kind: 'official', host: null });
@@ -65,7 +65,7 @@ describe('resolveBuildKind', () => {
     it('matches the official repository name case-insensitively', () => {
         expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'qiezechuan/yinyue' })).toEqual({ kind: 'official', host: null });
         expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'QieZeChuan/YINYUE' })).toEqual({ kind: 'official', host: null });
-        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: '  qiezechuan/Yinyue  ' })).toEqual({ kind: 'official', host: null });
+        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: '  qiezechuan/yinyue  ' })).toEqual({ kind: 'official', host: null });
     });
 
     it('treats the documented deployments as self-hosted, including official Docker images', () => {
@@ -78,7 +78,7 @@ describe('resolveBuildKind', () => {
 
     it('marks fork CI and local builds as unofficial', () => {
         expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'someone/soundbox' }).kind).toBe('unofficial');
-        expect(resolveBuildKind({ GITHUB_REPOSITORY: 'qiezechuan/Yinyue' }).kind).toBe('unofficial');
+        expect(resolveBuildKind({ GITHUB_REPOSITORY: 'qiezechuan/yinyue' }).kind).toBe('unofficial');
         expect(resolveBuildKind({ FOLIA_BUILD_REPO: 'chthollyphile/folia-major' }).kind).toBe('unofficial');
         expect(resolveBuildKind({}).kind).toBe('unofficial');
     });

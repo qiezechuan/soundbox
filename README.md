@@ -3,10 +3,10 @@
 **装在飞牛 fnOS 上的本地音乐库播放器** —— 扫描你 NAS 上的音乐目录，就地播放。不联网、不上传、不碰任何音乐平台接口。
 
 <p>
-  <img alt="license" src="https://img.shields.io/github/license/qiezechuan/Yinyue?color=blue">
+  <img alt="license" src="https://img.shields.io/github/license/qiezechuan/yinyue?color=blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-%E9%A3%9E%E7%89%9B%20fnOS-2ea44f">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D24-339933?logo=node.js&logoColor=white">
-  <img alt="stars" src="https://img.shields.io/github/stars/qiezechuan/Yinyue?style=social">
+  <img alt="stars" src="https://img.shields.io/github/stars/qiezechuan/yinyue?style=social">
 </p>
 
 <img src="./img/screens/hero-lyrics.jpg" alt="音悦 · 歌词界面" width="100%" />
@@ -268,7 +268,7 @@ npm run bump:version -- patch --dry-run   # 只看会改哪些文件，不写盘
 
 [AGPL-3.0](./LICENSE)。派生自 folia-web，保留原作者版权声明，修改内容见 [NOTICE.md](./NOTICE.md)。
 
-依据 AGPL-3.0 第 13 条，任何通过网络使用本应用的用户都有权获取其完整源代码：<https://github.com/qiezechuan/Yinyue>
+依据 AGPL-3.0 第 13 条，任何通过网络使用本应用的用户都有权获取其完整源代码：<https://github.com/qiezechuan/yinyue>
 
 ## 赞赏支持
 
