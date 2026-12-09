@@ -431,7 +431,7 @@ const RawLinePayloadBlock: React.FC<{
         <section className={`rounded-xl border px-3 py-2 ${blockClass}`}>
             <div className="text-[10px] uppercase tracking-[0.16em] opacity-60">{label}</div>
             {payload ? (
-                <pre className={`mt-2 overflow-x-auto rounded-lg border px-2.5 py-2 text-[10px] leading-4 ${codeClass}`}>
+                <pre className={`mt-2 select-text overflow-x-auto rounded-lg border px-2.5 py-2 text-[10px] leading-4 ${codeClass}`}>
                     {JSON.stringify(payload, null, 2)}
                 </pre>
             ) : (

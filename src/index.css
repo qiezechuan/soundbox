@@ -56,6 +56,30 @@ body:lang(vi) {
   font-family: 'Inter', "Segoe UI", system-ui, var(--font-cjk-sans), sans-serif;
 }
 
+/* 桌面应用观感：整个界面不出现文本选择高亮，也不出现文本插入光标。
+   以前只在设置面板根节点上挂 select-none / caret-transparent，别的界面（首页、曲库、播放器、
+   弹层、面板）点纯展示文字仍会冒出插入条；逐处补既容易漏、也会被新组件再漏一次，这里收到全局。
+   必须写在 @layer base 里，不能写成无层规则：Tailwind 的工具类全在 @layer utilities，
+   无层规则会整体压过它们，select-text / select-all / caret-auto 这些局部恢复就全部失效。
+   真实的编辑控件在下面统一恢复，键盘输入、点选、光标移动都不受影响。 */
+@layer base {
+  html,
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    caret-color: transparent;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"]) {
+    -webkit-user-select: text;
+    user-select: text;
+    caret-color: auto;
+  }
+}
+
 /* 播放页空闲时隐藏鼠标指针。挂点在播放页的视觉层容器上，弹窗和浮动控件都在它外面，
    不会被波及，所以不需要 !important。
    后代选择器压得住 Tailwind 的 cursor-* 靠的不是特异性，而是这条规则**不在任何
