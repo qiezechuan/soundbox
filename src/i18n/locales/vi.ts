@@ -4360,6 +4360,37 @@ export default {
         "description": "Sau khi đăng nhập, danh sách phát riêng tư của bạn nay có thể tải bài hát với phân trang thực tế. Máy chủ tự lưu trữ cần chạy qq-music-api 3.1.2 trở lên; phiên bản cũ hơn sẽ tự động quay về cơ chế dự phòng, và danh sách phát không đọc được sẽ báo rõ là danh sách không công khai thay vì hiển thị trống."
       }
     },
+    "v1_0_1": {
+      "intro": "1.0.1 dọn nốt những vấn đề lộ ra trước khi phát hành: giao diện giật, khớp lời bài hát, tốc độ và tiến trình quét, khôi phục thư viện sau khi cài lại, và con trỏ chữ khắp giao diện.",
+      "perfTuning": {
+        "title": "Tối ưu một chạm khi giao diện giật",
+        "description": "Trong Cài đặt → Hoạt ảnh & Hiệu năng có 'Tối ưu một chạm' để bật chế độ tĩnh và tắt nền trang chủ động cùng lúc, nhờ đó cuộn và chuyển trang mượt hơn."
+      },
+      "lyricMatch": {
+        "title": "Khớp lời bài hát có phương án dự phòng",
+        "description": "Trước đây bài không có trong cơ sở dữ liệu AMLL nhưng có trên LRCLIB vẫn phải chọn tay. Nay hệ thống tự dùng nguồn lời nào có sẵn và chỉ nhắc bạn chọn khi không nguồn nào khớp."
+      },
+      "scanProgress": {
+        "title": "Có thanh tiến trình khi quét",
+        "description": "Khi quét sẽ thấy tiến trình trực tiếp và số bài đã xử lý, nên thư viện lớn không còn giống một hộp đen bị treo."
+      },
+      "lyricCache": {
+        "title": "Không tra lời bài hát lặp lại",
+        "description": "Bài không có lời cũng được ghi lại kết quả, nên lần quét lại không phải hỏi từng bài nữa. Lần quét thứ hai nhanh hơn rõ rệt."
+      },
+      "fasterScan": {
+        "title": "Đưa vào thư viện nhanh hơn",
+        "description": "Việc duyệt thư mục và đọc siêu dữ liệu nay chạy song song nhiều hơn, giảm thời gian chờ lần quét đầu tiên với thư viện lớn."
+      },
+      "reinstallRestore": {
+        "title": "Cài lại vẫn giữ thư mục gốc thư viện",
+        "description": "Bộ nhớ đệm quét đã chuyển vào thư mục dữ liệu ứng dụng, và khi cài lại sẽ khôi phục thư mục gốc từ bản ghi quét trước đó — không còn cảnh mất thư mục mà bài vẫn còn."
+      },
+      "textCursor": {
+        "title": "Chữ hiển thị không còn con trỏ",
+        "description": "Chọn chữ và con trỏ bị tắt trên toàn cục, nên bấm vào tiêu đề hay phần mô tả không còn hiện con trỏ không sửa được; ô nhập và chữ có thể sao chép vẫn dùng bình thường."
+      }
+    },
     "v0_7_29": {
       "intro": "Đây là bản cập nhật của yinyue: biểu tượng nốt nhạc phẳng, trình cài đặt tự chọn thư mục nhạc, và chữ trong phần cài đặt không còn hiện con trỏ.",
       "appIcon": {

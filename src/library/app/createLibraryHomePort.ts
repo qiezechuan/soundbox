@@ -8,6 +8,7 @@ import { importFolder, resyncAllFolders, LOCAL_MUSIC_SCAN_PROGRESS_EVENT } from 
 import { getLocalLibraryAvailability } from '../../services/localLibraryAvailability';
 import { importLocalPlaylistFile } from '../../services/localPlaylistFileService';
 import { isNasLibraryMode, rescanNasLibrary, switchNasLibraryRoot } from '../../services/nasLibrary';
+import { getNasScanProgress, subscribeNasScanProgress, type NasScanProgress } from '../../services/nasScanProgress';
 import { requestNasFolderPick } from '../../services/nasFolderPicker';
 import { useOnlineProviderAccountStore } from '../../stores/useOnlineProviderAccountStore';
 import { selectProviderPersonalFm, usePersonalFmModeStore } from '../../stores/usePersonalFmModeStore';
@@ -28,6 +29,21 @@ import {
 // 提示怎么翻译与显示（alert 仍是 window.alert，状态消息走 onStatusMessage），都在这里。surface 按调用现读。
 
 type HomePortSurface = Pick<HomeSurfaceProps, 'localSongs' | 'onRefreshLocalSongs' | 'onStatusMessage' | 'onPlaySong'>;
+
+/**
+ * NAS 面板模式的扫描进度 → 首页统一的进度结构，让 grid / bravais / tui 三套界面
+ * 复用同一处渲染，不必各写一个进度条。
+ */
+const toHomeScanProgress = (progress: NasScanProgress): LibraryHomeScanProgress | null => (
+    progress.active
+        ? {
+            active: true,
+            folderName: progress.rootName,
+            totalSongs: progress.total,
+            completedSongs: progress.done,
+        }
+        : null
+);
 
 export const createLibraryHomePort = (getSurface: () => HomePortSurface): LibraryHomePort => {
     // A later card click supersedes both catalogue loading and songs from the earlier click.
@@ -69,7 +85,16 @@ export const createLibraryHomePort = (getSurface: () => HomePortSurface): Librar
                 listener((event as CustomEvent<LibraryHomeScanProgress>).detail ?? null);
             };
             window.addEventListener(LOCAL_MUSIC_SCAN_PROGRESS_EVENT, handleScanProgress);
-            return () => window.removeEventListener(LOCAL_MUSIC_SCAN_PROGRESS_EVENT, handleScanProgress);
+            // 面板模式：扫描在后端跑，进度只能靠轮询拿到；这里把它接进同一个回调，
+            // 三套首页视图的扫描提示就不用区分歌曲是从哪条链路进来的。
+            const stopNas = isNasLibraryMode()
+                ? subscribeNasScanProgress(() => listener(toHomeScanProgress(getNasScanProgress())))
+                : null;
+            if (stopNas) listener(toHomeScanProgress(getNasScanProgress()));
+            return () => {
+                window.removeEventListener(LOCAL_MUSIC_SCAN_PROGRESS_EVENT, handleScanProgress);
+                stopNas?.();
+            };
         },
         getPersonalFm: async (selection, cardProviderId) => {
             const request = ++personalFmRequest;

@@ -1527,6 +1527,12 @@ export interface LocalSong {
   matchedLyricsSongId?: number | string; // Provider-scoped ID used for the saved lyric result
   hasManualLyricSelection?: boolean;
   markedPureMusic?: boolean; // User marked the song as instrumental: automatic lyric matching never runs for it
+  // 上次自动匹配一无所获的时间：入库补全记下来，切歌时就不再为同一首歌反复发请求、反复提示。
+  // 用户手动重新匹配或文件变化（fileSignature 变）时会清掉，重新给一次机会。
+  autoMatchMissedAt?: number;
+  // 记下这条「未命中」是自动匹配哪一版规则给出的：源的回退顺序改过之后，旧记录不再作数，
+  // 否则上一版因规则缺陷漏掉的歌会一直躺在静默期里，只能手动匹配。
+  autoMatchPolicyVersion?: number;
   folderName?: string; // Name of the folder if imported via folder import
   noAutoMatch?: boolean; // If true, do not attempt to auto-match metadata
   matchedLyricsSource?: LyricProviderSource;

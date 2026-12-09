@@ -1,4 +1,4 @@
-import { FolderOpen, Music, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
+import { DatabaseBackup, FolderCheck, Gauge, Mic, MousePointer2, Wand2, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 // src/components/modal/newFeaturesRelease.ts
@@ -19,12 +19,13 @@ type NewFeaturesRelease = {
 // Defines the current release's cards; their localized text lives under i18nKey in every locale.
 // 「我的音悦」定制版：这里写的是本仓自己的功能更新，不再沿用上游 Folia Web 的更新内容。
 export const NEW_FEATURES_RELEASE: NewFeaturesRelease = {
-    i18nKey: 'releaseNotes.v0_7_29',
+    i18nKey: 'releaseNotes.v1_0_1',
     features: [
-        { id: 'appIcon', icon: Music },
-        { id: 'installer', icon: FolderOpen },
-        { id: 'account', icon: Users },
-        { id: 'localOnly', icon: ShieldCheck },
-        { id: 'polish', icon: SlidersHorizontal },
+        { id: 'lyricMatch', icon: Mic },
+        { id: 'scanProgress', icon: Gauge },
+        { id: 'lyricCache', icon: DatabaseBackup },
+        { id: 'fasterScan', icon: Zap },
+        { id: 'reinstallRestore', icon: FolderCheck },
+        { id: 'textCursor', icon: MousePointer2 },
     ],
 };

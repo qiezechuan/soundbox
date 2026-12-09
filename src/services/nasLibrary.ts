@@ -9,17 +9,31 @@
 // 普通网页部署（原项目的浏览器文件夹导入）保持原样。
 
 import { syncInstallIdentity } from './installIdentityService';
+import { updateNasScanProgress } from './nasScanProgress';
 import type { LocalLibrarySnapshot, LocalLibrarySnapshotNode, LocalSong } from '../types';
 import { deleteLocalSongs, getLocalSongs, saveLocalSongs } from './db';
 
 // 与 localMusicService.ts 中的常量保持一致（不 import，避免循环依赖）
 const LOCAL_MUSIC_UPDATED_EVENT = 'folia-local-music-updated';
 
+/** 后端扫描进度：walk 阶段还不知道总量，parse 阶段才有 total。 */
+interface NasScanProgressPayload {
+    phase?: 'walk' | 'parse' | 'idle';
+    total?: number;
+    done?: number;
+    cached?: number;
+    failed?: number;
+    startedAt?: number;
+    elapsedMs?: number;
+}
+
 interface NasLibraryResponse {
     root: string;
     rootName: string;
     scannedAt: number;
     scanning: boolean;
+    /** 扫描进度（后端 libraryState.progress），进度条据此渲染。 */
+    progress?: NasScanProgressPayload;
     songs: NasSongPayload[];
     /** 后端没有任何可扫描的根目录（平台还没授权）时为 true。 */
     needsSetup?: boolean;
@@ -186,6 +200,40 @@ const toLocalSong = (payload: NasSongPayload, rootName: string, addedAt: number)
     };
 };
 
+// 扫描回答的是「文件是什么」，匹配结果和用户选择回答的是「这首歌被认成了什么」，两者分开存：
+// 每次 /library 都按扫描结果全量重建记录，若不把后者接过来，匹配好的歌词与封面会被下一次入库清空，
+// 于是每切一首歌又从头匹配一遍（表现为反复提示「正在匹配歌词和封面」）。
+const CARRIED_MATCH_FIELDS = [
+    'matchedLyrics',
+    'matchedIsPureMusic',
+    'matchedLyricsSongId',
+    'matchedLyricsSource',
+    'matchedLyricsProviderPlatform',
+    'hasManualLyricSelection',
+    'markedPureMusic',
+    'noAutoMatch',
+    'onlineMetadata',
+    'useOnlineCover',
+    'lyricsSource',
+    'autoMatchMissedAt',
+    'autoMatchPolicyVersion',
+] as const;
+
+/** 把上一次入库后产生、扫描无法重建的字段接到新记录上。文件本身变了就作废重来。 */
+const carryOverMatchedMetadata = (next: LocalSong, previous?: LocalSong): LocalSong => {
+    if (!previous || previous.fileSignature !== next.fileSignature) {
+        return next;
+    }
+    const carried: Record<string, unknown> = {};
+    for (const field of CARRIED_MATCH_FIELDS) {
+        const value = (previous as unknown as Record<string, unknown>)[field];
+        if (value !== undefined) {
+            carried[field] = value;
+        }
+    }
+    return { ...next, ...carried } as LocalSong;
+};
+
 /** 由歌曲相对路径聚合出目录树，供库的文件夹视图使用。 */
 const buildSnapshots = (payloads: NasSongPayload[], rootName: string, scannedAt: number): LocalLibrarySnapshot[] => {
     const root: LocalLibrarySnapshotNode = {
@@ -287,19 +335,48 @@ const pruneStaleSongs = async (keepIds: Set<string>) => {
     }
 };
 
+/** 进度轮询只需要这三个字段：扫完之前不必把整份曲库搬过来。 */
+type NasScanProbe = Pick<NasLibraryResponse, 'scanning' | 'progress' | 'rootName'>;
+
+/** 把 /library 的 scanning + progress 灌进进度 store；扫描一结束就收起进度条。 */
+const syncNasProgress = (data: NasScanProbe): void => {
+    const raw: NasScanProgressPayload = data.progress || {};
+    updateNasScanProgress({
+        active: Boolean(data.scanning),
+        phase: raw.phase,
+        total: raw.total,
+        done: raw.done,
+        cached: raw.cached,
+        failed: raw.failed,
+        startedAt: raw.startedAt,
+        elapsedMs: raw.elapsedMs,
+        rootName: data.rootName || undefined,
+    });
+};
+
 export const reloadNasLibrary = async (): Promise<void> => {
     if (!isNasLibraryMode()) return;
     const response = await fetch(`${API_BASE}/library?force=1`);
     if (!response.ok) throw new Error(`曲库接口返回 ${response.status}`);
-    await applyLibrary(await response.json() as NasLibraryResponse);
+    const data = await response.json() as NasLibraryResponse;
+    syncNasProgress(data);
+    await applyLibrary(data);
+    // force=1 只是「开始扫」，返回的是扫描前的旧快照：继续盯着后端，扫完再灌一次，顺便喂进度条
+    if (data.scanning) watchNasScanInBackground();
 };
 
 const applyLibrary = async (data: NasLibraryResponse) => {
     nasNeedsSetup = Boolean(data.needsSetup);
+    syncNasProgress(data);
     const rootName = data.rootName || 'Music';
     loadedRootName = rootName;
     const addedAt = Date.now();
-    const songs = data.songs.map(payload => toLocalSong(payload, rootName, addedAt));
+    // 一台一首歌的匹配结果得在多次入库之间活下来，见 carryOverMatchedMetadata。
+    const previousById = new Map((await getLocalSongs()).map(song => [song.id, song]));
+    const songs = data.songs.map(payload => {
+        const next = toLocalSong(payload, rootName, addedAt);
+        return carryOverMatchedMetadata(next, previousById.get(next.id));
+    });
     nasSnapshots = buildSnapshots(data.songs, rootName, data.scannedAt || Date.now());
 
     // 切根或删歌后旧记录会留下「幽灵歌曲」：播放时 404、封面空。按本次快照 id 全量对齐。
@@ -312,7 +389,12 @@ const applyLibrary = async (data: NasLibraryResponse) => {
 
     // 歌词单独补齐，避免拖慢首屏
     attachLyrics(songs, data.songs)
-        .then(() => window.dispatchEvent(new Event(LOCAL_MUSIC_UPDATED_EVENT)))
+        .then(async () => {
+            window.dispatchEvent(new Event(LOCAL_MUSIC_UPDATED_EVENT));
+            // 补齐本地歌词后再统一跑在线匹配：把「每切一首等一次」挪到入库之后一次性做完。
+            const { scheduleLocalLibraryAutoMatch } = await import('./localLibraryAutoMatch');
+            scheduleLocalLibraryAutoMatch(1500);
+        })
         .catch(error => console.warn('[NasLibrary] 歌词补齐失败', error));
 };
 
@@ -325,7 +407,11 @@ export const initNasLibrary = (): Promise<void> => {
             await syncInstallIdentity();
             const response = await fetch(`${API_BASE}/library`);
             if (!response.ok) throw new Error(`曲库接口返回 ${response.status}`);
-            await applyLibrary(await response.json() as NasLibraryResponse);
+            const data = await response.json() as NasLibraryResponse;
+            syncNasProgress(data);
+            await applyLibrary(data);
+            // 首启动时后端往往正扫着（返回的是空库或上次的旧快照）：盯着它，扫完自动刷新 + 走进度条
+            if (data.scanning) watchNasScanInBackground();
         } catch (error) {
             console.error('[NasLibrary] 载入曲库失败', error);
             loadPromise = null;
@@ -436,20 +522,40 @@ const pollNasLibraryUntilScanned = async (options?: { waitForStart?: boolean }) 
     const startDeadline = Date.now() + 15 * 1000;
     let sawScanning = options?.waitForStart !== true;
     while (Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, sawScanning ? 2000 : 500));
+        await new Promise(resolve => setTimeout(resolve, sawScanning ? 1000 : 500));
         try {
-            const response = await fetch(`${API_BASE}/library`);
-            if (!response.ok) continue;
-            const data = await response.json() as NasLibraryResponse & { scanning?: boolean };
-            if (data.scanning) {
+            // 扫描期间只探进度：整份曲库在大库上就是几 MB，一秒搬一次等于自己给自己限速。
+            const probe = await fetch(`${API_BASE}/scan-progress`);
+            if (!probe.ok) continue;
+            const scanState = await probe.json() as NasScanProbe;
+            syncNasProgress(scanState);
+            if (scanState.scanning) {
                 sawScanning = true;
                 continue;
             }
             if (!sawScanning && Date.now() < startDeadline) continue;
+            // 扫完了（或本来就空闲）再拉一次全量，灌进本地索引
+            const response = await fetch(`${API_BASE}/library`);
+            if (!response.ok) continue;
+            const data = await response.json() as NasLibraryResponse;
+            syncNasProgress(data);
             await applyLibrary(data);
             return;
         } catch {
             // 后端还在扫描或暂时不可达：继续等
         }
     }
+};
+
+let backgroundScanWatch: Promise<void> | null = null;
+
+/**
+ * 后端正在扫描时挂一个后台轮询：既是进度条唯一的数据来源，也负责扫完自动把新曲库灌进来
+ * （首启动最常见的场景就是「界面先拿到空库，后台还在扫」）。重复调用不会叠加轮询。
+ */
+const watchNasScanInBackground = (): void => {
+    if (backgroundScanWatch) return;
+    backgroundScanWatch = pollNasLibraryUntilScanned({ waitForStart: false })
+        .catch(() => undefined)
+        .finally(() => { backgroundScanWatch = null; });
 };

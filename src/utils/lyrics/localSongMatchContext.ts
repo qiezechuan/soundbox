@@ -73,3 +73,40 @@ export const shouldRefreshLocalSongLyricsFromMetadata = (song: LocalSong): boole
     && Boolean(song.matchedLyrics || song.matchedIsPureMusic)
     && song.matchedLyricsSongId === undefined
 );
+
+// A song nothing was found for stays quiet for a while instead of being asked again on every track change.
+// It expires: an offline scanner or a provider outage must not bury a song's lyrics forever.
+const AUTO_MATCH_MISS_QUIET_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * 「未命中」记录的规则版本。改动自动匹配的选源/回退顺序后加一：旧版本的未命中记录直接作废，
+ * 让那批歌重新走一遍新规则。
+ * 2：LRCLIB 的精确签名不再因为 AMLL 已给出逐行歌词而被跳过（见 autoMatchBestLyric 的 tryLrclib）。
+ */
+export const AUTO_MATCH_POLICY_VERSION = 2;
+
+// Whether an automatic match still has anything to fetch for this song: lyrics missing (or stale against
+// the selected metadata) and/or no cover at all. Playback asks this per song and the post-scan sweep asks
+// it for the whole library, so both move on the same rule.
+export const needsLocalSongAutomaticMatch = (song: LocalSong, onlineFirst: boolean): boolean => {
+    // Instrumental by the user's own mark: neither lyrics nor cover are matched, so nothing to fetch.
+    if (song.markedPureMusic) {
+        return false;
+    }
+    // 未命中记录只在它出自当前规则版本时才静默：换了规则就该重试一遍。
+    const missedRecently = song.autoMatchMissedAt !== undefined
+        && (song.autoMatchPolicyVersion ?? 1) >= AUTO_MATCH_POLICY_VERSION
+        && !song.matchedLyrics
+        && !song.matchedIsPureMusic
+        && Date.now() - song.autoMatchMissedAt < AUTO_MATCH_MISS_QUIET_MS;
+    if (missedRecently) {
+        return false;
+    }
+    const needsLyricsMatch = (
+        (onlineFirst || (!song.hasLocalLyrics && !song.hasEmbeddedLyrics))
+        && (!song.matchedLyrics && !song.matchedIsPureMusic
+            || shouldRefreshLocalSongLyricsFromMetadata(song))
+    );
+    const needsCoverMatch = !Boolean(song.localCoverAssetId) && !song.onlineMetadata?.coverUrl;
+    return (needsLyricsMatch || needsCoverMatch) && shouldRunLocalSongAutomaticMatch(song);
+};

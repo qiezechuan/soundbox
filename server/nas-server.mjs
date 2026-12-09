@@ -26,7 +26,18 @@ import { sendError } from './auth/http.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const DIST_DIR = path.resolve(process.env.FOLIA_DIST || path.join(PROJECT_ROOT, 'dist'));
-const CACHE_DIR = path.resolve(process.env.FOLIA_CACHE_DIR || path.join(PROJECT_ROOT, '.nas-cache'));
+/**
+ * 曲库索引与封面缓存放哪：
+ * - FPK 包里放应用数据目录（TRIM_PKGVAR/cache，即 @appdata/var/cache）：卸载时选「保留数据」、升级、
+ *   重启都会留存，下次启动直接复用上一份元数据，不必把上千首歌重新解析一遍。
+ * - 早期版本放在 target 目录（PROJECT_ROOT/.nas-cache），卸载即丢 —— 每次重装都要全量重扫，
+ *   这正是「入库慢」的主因。启动时会把旧目录的内容搬过来一次。
+ */
+const LEGACY_CACHE_DIR = path.join(PROJECT_ROOT, '.nas-cache');
+const CACHE_DIR = path.resolve(process.env.FOLIA_CACHE_DIR || (() => {
+    const pkgVar = String(process.env.TRIM_PKGVAR || '').trim();
+    return pkgVar ? path.join(pkgVar, 'cache') : LEGACY_CACHE_DIR;
+})());
 
 const PORT = Number(process.env.PORT || 8099);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -109,7 +120,18 @@ const AUDIO_EXT = new Set(['.mp3', '.flac', '.m4a', '.wav', '.ogg', '.opus', '.a
 // 与前端 src/services/localMusicService.ts 的歌词格式优先级保持一致
 const LYRIC_EXT = ['.lrc', '.vtt', '.ttml', '.qrc', '.yrc', '.krc'];
 const COVER_NAMES = ['cover.png', 'cover.jpg', 'cover.jpeg'];
-const SCAN_CONCURRENCY = 8;
+// 元数据解析并发：解析一首歌的耗时几乎全在等 NAS 的读，CPU 基本闲着，
+// 所以并发开得比核数大得多才有意义（16 是早期「别抢带宽」的保守值，在大库上白白拉长了首次扫描）。
+// 仍可用 FOLIA_SCAN_CONCURRENCY 覆盖，方便在慢盘上手动收窄。
+const SCAN_CONCURRENCY = (() => {
+    const explicit = Number(process.env.FOLIA_SCAN_CONCURRENCY || 0);
+    if (Number.isFinite(explicit) && explicit > 0) return Math.min(64, Math.floor(explicit));
+    const cores = os.cpus()?.length || 4;
+    return Math.min(64, Math.max(16, cores * 4));
+})();
+// 目录遍历（readdir）并发：曲库大时目录节点数远多于音频数，串行递归会把
+// 每一次目录 RTT 累加起来，这是「歌一多就慢」里最容易被忽略的一段。
+const WALK_CONCURRENCY = Math.min(32, Math.max(16, SCAN_CONCURRENCY));
 
 function normalizeBasePath(value) {
     const trimmed = String(value || '').trim();
@@ -118,6 +140,29 @@ function normalizeBasePath(value) {
 }
 
 const log = (...args) => console.log('[NAS-Music]', ...args);
+
+/** 把旧版放在 target 里的曲库缓存搬进应用数据目录（只搬一次；目标已有曲库就跳过）。 */
+async function migrateLegacyCache() {
+    if (CACHE_DIR === LEGACY_CACHE_DIR) return;
+    try {
+        await fsp.access(path.join(CACHE_DIR, 'library.json'));
+        return;
+    } catch {
+        // 目标位置还没有曲库，再看看旧位置有没有
+    }
+    try {
+        await fsp.access(path.join(LEGACY_CACHE_DIR, 'library.json'));
+    } catch {
+        return;
+    }
+    try {
+        await fsp.mkdir(CACHE_DIR, { recursive: true });
+        await fsp.cp(LEGACY_CACHE_DIR, CACHE_DIR, { recursive: true, force: false, errorOnExist: false });
+        log(`已把曲库缓存迁到应用数据目录：${CACHE_DIR}（卸载保留数据 / 升级后仍可直接复用元数据）`);
+    } catch (error) {
+        log(`迁移旧曲库缓存失败（不影响使用，只是本次要重新解析一遍元数据）：${error.message}`);
+    }
+}
 
 // ---------------------------------------------------------------------------
 // 账号体系（双通道登录：NAS 网关身份 + 应用内账号密码）
@@ -205,8 +250,21 @@ const isGuestReadable = (subPath) => GUEST_READABLE.some(pattern => pattern.test
 // 曲库扫描
 // ---------------------------------------------------------------------------
 
-/** @type {Map<string, {size:number, mtimeMs:number, song:object}>} relPath → 已解析结果 */
+/** @type {Map<string, {size:number, mtimeMs:number, song:object, coverMime?:string}>} relPath → 已解析结果 */
 const metaCache = new Map();
+/** 本轮扫描已经落盘过的内嵌封面（内容寻址 id）：同一张专辑封面只写一次 */
+const writtenCoverIds = new Set();
+/**
+ * 本轮扫描的即时统计：cached = 复用上一轮结果（含「没有歌词」「封面没变」这些结论），
+ * parsed = 真的重新读了文件。歌多的时候第二次以后基本全走 cached，这是扫描变快的来源。
+ */
+const scanTally = { parsed: 0, cached: 0, failed: 0 };
+/**
+ * 内嵌封面的 mime 表（assetId → mime）。
+ * 封面文件是内容寻址、没有扩展名的，mime 只能记着；不落盘的话，重启后靠缓存命中复用的歌
+ * 取封面时 Content-Type 会退化成默认值，Safari / 部分播放器就不肯显示了。
+ */
+const coverMimeByAssetId = new Map();
 /** @type {Map<string, {filePath:string, mime:string, assetId:string}>} 歌曲 id → 封面来源 */
 const coverIndex = new Map();
 /** @type {Map<string, string>} 歌曲 id → 歌词文件绝对路径 */
@@ -229,6 +287,12 @@ const libraryState = {
     error: null,
     songs: [],
     stats: { total: 0, parsed: 0, skipped: 0, failed: 0 },
+    /**
+     * 扫描进度：前端据此画进度条。
+     * phase: walk（数目录、找音频）/ parse（读元数据）/ idle
+     * total 在 walk 结束前是 0（这时还不知道有多少首歌），所以前端在 walk 阶段显示不确定进度。
+     */
+    progress: { phase: 'idle', total: 0, done: 0, cached: 0, failed: 0, startedAt: 0, elapsedMs: 0 },
 };
 
 const audioMimeByExt = {
@@ -243,11 +307,32 @@ const audioMimeByExt = {
 
 const songIdOf = (relPath) => crypto.createHash('sha1').update(relPath).digest('hex').slice(0, 16);
 
+/** 全局并发闸门：递归遍历时每个目录都并发，靠它把总 readdir 并发压在 WALK_CONCURRENCY。 */
+function createLimiter(limit) {
+    let active = 0;
+    const waiters = [];
+    return async (task) => {
+        if (active >= limit) {
+            await new Promise((resolve) => { waiters.push(resolve); });
+        }
+        active += 1;
+        try {
+            return await task();
+        } finally {
+            active -= 1;
+            const next = waiters.shift();
+            if (next) next();
+        }
+    };
+}
+
+const walkReaddirLimit = createLimiter(WALK_CONCURRENCY);
+
 /** 递归收集音频文件与同目录歌词 / 封面文件。 */
 async function walk(dirAbs, dirRel, out, ignoredDirs, walkStats) {
     let entries;
     try {
-        entries = await fsp.readdir(dirAbs, { withFileTypes: true });
+        entries = await walkReaddirLimit(() => fsp.readdir(dirAbs, { withFileTypes: true }));
     } catch (error) {
         if (walkStats) {
             walkStats.unreadable += 1;
@@ -261,13 +346,15 @@ async function walk(dirAbs, dirRel, out, ignoredDirs, walkStats) {
     const names = new Set(entries.map(entry => entry.name));
     const folderCover = COVER_NAMES.map(name => (names.has(name) ? path.join(dirAbs, name) : null)).find(Boolean) || null;
 
+    // 本层文件先同步收完，子目录再并发下去；out 的顺序不作数，scanLibrary 末尾会按 relPath 重排。
+    const subDirs = [];
     for (const entry of entries) {
         if (entry.name.startsWith('.')) continue;
         const childAbs = path.join(dirAbs, entry.name);
         if (entry.isDirectory()) {
             const childRel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
             if (ignoredDirs.has(childRel)) continue;
-            await walk(childAbs, childRel, out, ignoredDirs, walkStats);
+            subDirs.push({ abs: childAbs, rel: childRel });
             continue;
         }
         if (!entry.isFile()) continue;
@@ -290,6 +377,8 @@ async function walk(dirAbs, dirRel, out, ignoredDirs, walkStats) {
 
         out.push({ absPath: childAbs, relPath, ext, baseName, folderCover, lyricPath });
     }
+
+    await Promise.all(subDirs.map(item => walk(item.abs, item.rel, out, ignoredDirs, walkStats)));
 }
 
 function collectPicture(metadata, folderCover) {
@@ -314,13 +403,47 @@ function firstGain(value) {
     return Number.isFinite(num) ? num : undefined;
 }
 
+/**
+ * 命中缓存时也要把这首歌的索引登记回去。
+ * 封面 / 歌词 / 音频绝对路径都只在扫描期重建，跳过这步的话，二次扫描会变成「有歌没封面、有歌词读不出」。
+ */
+function registerEntryIndexes(entry, song, coverMime) {
+    fileIndex.set(song.id, entry.absPath);
+    if (entry.lyricPath) lyricIndex.set(song.id, entry.lyricPath);
+    if (!song.coverAssetId) return;
+    if (song.coverAssetId.startsWith('folder-')) {
+        if (!entry.folderCover) return;
+        coverIndex.set(song.id, {
+            assetId: song.coverAssetId,
+            mime: entry.folderCover.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
+            filePath: entry.folderCover,
+        });
+        return;
+    }
+    coverIndex.set(song.id, { assetId: song.coverAssetId, mime: coverMime || 'image/jpeg' });
+    coverMimeByAssetId.set(song.coverAssetId, coverMime || 'image/jpeg');
+}
+
 async function parseOne(entry, coverAssetDir) {
     const stat = await fsp.stat(entry.absPath);
+    // mtime 取整后再比对：library.json 里存的 lastModified 就是取整值，跨进程复用缓存必须口径一致
+    const mtimeMs = Math.round(stat.mtimeMs);
     const cached = metaCache.get(entry.relPath);
-    if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) {
+    if (cached && cached.size === stat.size && cached.mtimeMs === mtimeMs) {
+        // 命中缓存也要补索引：封面 / 歌词 / 文件位置都在扫描期重建，跳过这步二次扫描会变成「有歌没封面」
+        // 歌词结论是上一轮存下来的（没有歌词的也存成 hasLyric:false），这里只跟本轮 walk 的结果对一下：
+        // 歌词文件是增删是零成本的（walk 的 readdir 结果里就有），不一致就改这两个字段，绝不重新解析音频。
+        const lyricNow = entry.lyricPath ? path.basename(entry.lyricPath) : undefined;
+        const lyricBefore = cached.song.hasLyric ? cached.song.lyricFileName : undefined;
+        if (lyricNow !== lyricBefore) {
+            cached.song = { ...cached.song, hasLyric: Boolean(lyricNow), lyricFileName: lyricNow };
+        }
+        registerEntryIndexes(entry, cached.song, cached.coverMime);
+        scanTally.cached += 1;
         return cached.song;
     }
 
+    scanTally.parsed += 1;
     let metadata = null;
     try {
         metadata = await parseFile(entry.absPath, { duration: true, skipPostHeaders: false });
@@ -333,18 +456,26 @@ async function parseOne(entry, coverAssetDir) {
     const id = songIdOf(entry.relPath);
 
     let coverAssetId;
+    let coverMime;
     const picture = collectPicture(metadata, entry.folderCover);
     if (picture) {
+        coverMime = picture.mime;
         if (picture.buffer) {
             // 内嵌封面：内容寻址落盘，前端按 assetId 取图
             coverAssetId = crypto.createHash('sha1').update(picture.buffer).digest('hex').slice(0, 16);
             const coverFile = path.join(coverAssetDir, coverAssetId);
-            try {
-                await fsp.writeFile(coverFile, picture.buffer);
-            } catch (error) {
-                if (error.code !== 'EEXIST') log(`封面落盘失败 ${entry.relPath}: ${error.message}`);
+            // 一张专辑 10 首歌往往内嵌同一张封面，内容寻址下名字相同，写一次就够
+            if (!writtenCoverIds.has(coverAssetId)) {
+                try {
+                    await fsp.writeFile(coverFile, picture.buffer);
+                    writtenCoverIds.add(coverAssetId);
+                } catch (error) {
+                    if (error.code === 'EEXIST') writtenCoverIds.add(coverAssetId);
+                    else log(`封面落盘失败 ${entry.relPath}: ${error.message}`);
+                }
             }
             coverIndex.set(id, { assetId: coverAssetId, mime: picture.mime });
+            coverMimeByAssetId.set(coverAssetId, picture.mime);
         } else if (picture.filePath) {
             coverAssetId = `folder-${crypto.createHash('sha1').update(picture.filePath).digest('hex').slice(0, 12)}`;
             coverIndex.set(id, { assetId: coverAssetId, mime: picture.mime, filePath: picture.filePath });
@@ -389,7 +520,7 @@ async function parseOne(entry, coverAssetDir) {
         hasLyric: Boolean(entry.lyricPath),
     };
 
-    metaCache.set(entry.relPath, { size: stat.size, mtimeMs: stat.mtimeMs, song });
+    metaCache.set(entry.relPath, { size: stat.size, mtimeMs, song, coverMime });
     return song;
 }
 
@@ -414,6 +545,11 @@ export async function scanLibrary({ force = false } = {}) {
         libraryState.scanning = true;
         libraryState.error = null;
         const startedAt = Date.now();
+        scanTally.parsed = 0;
+        scanTally.cached = 0;
+        scanTally.failed = 0;
+        writtenCoverIds.clear();
+        libraryState.progress = { phase: 'walk', total: 0, done: 0, cached: 0, failed: 0, startedAt, elapsedMs: 0 };
         try {
             await fsp.mkdir(CACHE_DIR, { recursive: true });
             const coverAssetDir = path.join(CACHE_DIR, 'covers');
@@ -430,6 +566,7 @@ export async function scanLibrary({ force = false } = {}) {
                 coverIndex.clear();
                 lyricIndex.clear();
                 fileIndex.clear();
+                coverMimeByAssetId.clear();
                 log('尚未设置音乐文件夹，跳过扫描（等平台授权或应用内点选后再扫）');
                 return;
             }
@@ -441,6 +578,10 @@ export async function scanLibrary({ force = false } = {}) {
                 await walk(entry.abs, relPrefixOf(entry), entries, new Set(), walkStats);
             }
             log(`共 ${ROOT_ENTRIES.length} 个音乐目录（${ROOT_ENTRIES.map(item => item.abs).join(' | ')}），发现 ${entries.length} 个音频文件，开始解析元数据…`);
+            // 目录遍历结束：此刻才知道总量，进度条从「不确定」切到「x / total」
+            libraryState.progress.phase = 'parse';
+            libraryState.progress.total = entries.length;
+            libraryState.progress.elapsedMs = Date.now() - startedAt;
 
             // 目录读不到（权限 / 不存在）时不能静默当成"空曲库"，否则用户只看到"扫描不出来"。
             if (entries.length === 0 && walkStats.unreadable > 0) {
@@ -455,32 +596,60 @@ export async function scanLibrary({ force = false } = {}) {
             coverIndex.clear();
             lyricIndex.clear();
             fileIndex.clear();
+            coverMimeByAssetId.clear();
 
             const songs = [];
             let failed = 0;
+            const progress = libraryState.progress;
             await runWithConcurrency(entries, SCAN_CONCURRENCY, async (entry) => {
                 try {
                     songs.push(await parseOne(entry, coverAssetDir));
                 } catch (error) {
                     failed += 1;
+                    scanTally.failed += 1;
                     log(`解析失败 ${entry.relPath}: ${error.message}`);
+                } finally {
+                    progress.done += 1;
+                    progress.cached = scanTally.cached;
+                    progress.failed = scanTally.failed;
+                    progress.elapsedMs = Date.now() - startedAt;
                 }
             });
 
             songs.sort((left, right) => left.relPath.localeCompare(right.relPath, 'zh-Hans-CN'));
             libraryState.songs = songs;
             libraryState.scannedAt = Date.now();
-            libraryState.stats = { total: songs.length, parsed: songs.length, skipped: entries.length - songs.length, failed };
-            log(`扫描完成：${songs.length} 首，失败 ${failed}，耗时 ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+            libraryState.stats = {
+                total: songs.length,
+                parsed: scanTally.parsed,
+                skipped: scanTally.cached,
+                failed,
+            };
+            libraryState.progress.phase = 'idle';
+            libraryState.progress.done = entries.length;
+            libraryState.progress.cached = scanTally.cached;
+            libraryState.progress.failed = scanTally.failed;
+            libraryState.progress.elapsedMs = Date.now() - startedAt;
+            log(`扫描完成：${songs.length} 首（复用缓存 ${scanTally.cached}，重解析 ${scanTally.parsed}），失败 ${failed}，耗时 ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
 
             await fsp.writeFile(
                 path.join(CACHE_DIR, 'library.json'),
-                JSON.stringify({ scannedAt: libraryState.scannedAt, root: MUSIC_ROOT, roots: MUSIC_ROOTS.slice(), songs }),
+                JSON.stringify({
+                    scannedAt: libraryState.scannedAt,
+                    root: MUSIC_ROOT,
+                    roots: MUSIC_ROOTS.slice(),
+                    // 连封面 mime 一起存：重启后靠缓存复用的歌也还能正确取到封面
+                    coverMimes: Object.fromEntries(coverMimeByAssetId),
+                    songs,
+                }),
             );
         } catch (error) {
             libraryState.error = error.message;
             log(`扫描失败: ${error.stack || error.message}`);
         } finally {
+            // 出错也要把进度条收掉，否则前端会一直转
+            libraryState.progress.phase = 'idle';
+            libraryState.progress.elapsedMs = Date.now() - startedAt;
             libraryState.scanning = false;
             scanPromise = null;
         }
@@ -506,9 +675,23 @@ async function bootstrapLibrary() {
         } else if (Array.isArray(cached.songs)) {
             libraryState.songs = cached.songs;
             libraryState.scannedAt = cached.scannedAt || 0;
-            libraryState.stats = { total: cached.songs.length, parsed: cached.songs.length, skipped: 0, failed: 0 };
-            cached.songs.forEach(song => fileIndex.set(song.id, absPathOfRelPath(song.relPath)));
-            log(`载入缓存曲库 ${cached.songs.length} 首`);
+            libraryState.stats = { total: cached.songs.length, parsed: 0, skipped: cached.songs.length, failed: 0 };
+            const cachedMimes = cached.coverMimes && typeof cached.coverMimes === 'object' ? cached.coverMimes : {};
+            Object.entries(cachedMimes).forEach(([assetId, mime]) => {
+                if (typeof mime === 'string') coverMimeByAssetId.set(assetId, mime);
+            });
+            cached.songs.forEach(song => {
+                fileIndex.set(song.id, absPathOfRelPath(song.relPath));
+                // 把上一轮结论直接灌进 metaCache：下次扫描只要 size + mtime 没变，
+                // 连「这首歌有没有歌词」都不用重新判断，整首歌直接跳过。
+                metaCache.set(song.relPath, {
+                    size: Number(song.fileSize) || 0,
+                    mtimeMs: Number(song.lastModified) || 0,
+                    song,
+                    coverMime: song.coverAssetId ? coverMimeByAssetId.get(song.coverAssetId) : undefined,
+                });
+            });
+            log(`载入缓存曲库 ${cached.songs.length} 首（直接复用元数据与歌词判定，未变的歌不再重新解析）`);
         }
     } catch {
         // 首次运行没有缓存，忽略
@@ -646,6 +829,25 @@ function applyMusicRoots(next) {
     libraryState.rootName = rootLabelOf(MUSIC_ROOTS);
 }
 
+/** 上次扫描写下的曲库根（library.json 里的 roots）：重装后 config 丢了，靠它把根找回来。 */
+async function rememberedRootsFromCache() {
+    for (const dir of [CACHE_DIR, LEGACY_CACHE_DIR]) {
+        try {
+            const cached = JSON.parse(await fsp.readFile(path.join(dir, 'library.json'), 'utf8'));
+            const list = Array.isArray(cached.roots) && cached.roots.length
+                ? cached.roots
+                : (cached.root ? [cached.root] : []);
+            const usable = list
+                .map(item => path.resolve(String(item)))
+                .filter(item => isReadableDir(item));
+            if (usable.length > 0) return normalizeRoots(usable);
+        } catch {
+            // 这份缓存不存在或读不动，换下一个位置
+        }
+    }
+    return [];
+}
+
 /**
  * 启动时修一次根目录。
  * 现实里最常见的情况：安装时按默认值写了 /vol1/1000/Music，而用户的音乐其实在 /vol1/1000/音乐，
@@ -660,6 +862,16 @@ async function healMusicRoots() {
 
     if (valid.length > 0) {
         applyMusicRoots(valid);
+        return;
+    }
+
+    // 配置（yinyue.conf）在卸载重装 / 被清空后会丢，但上次扫描写下的曲库缓存里记着当时用的根。
+    // 那份记录比「平台授权了哪些目录」更贴近用户的选择：先按它恢复，别让应用退回默认路径。
+    const remembered = await rememberedRootsFromCache();
+    if (remembered.length > 0) {
+        applyMusicRoots(remembered);
+        log(`配置里没有可用的曲库根，按上次扫描记录恢复：${remembered.join(' | ')}`);
+        await persistMusicRoots(remembered);
         return;
     }
 
@@ -692,6 +904,7 @@ function switchMusicRoot(nextRoot) {
     coverIndex.clear();
     lyricIndex.clear();
     fileIndex.clear();
+    coverMimeByAssetId.clear();
 }
 
 /** 把曲库根写回配置文件（MUSIC_ROOT= / MUSIC_ROOTS= 行），让重启后仍停在同一批目录上。 */
@@ -1003,6 +1216,16 @@ function createRequestHandler({ isGateway }) {
             return;
         }
 
+        // 扫描进度单独一条轻量接口：前端扫描期间每秒探一次，不能每次都把整份曲库序列化一遍。
+        if (pathname === API_PREFIX + '/scan-progress') {
+            sendJson(res, 200, {
+                scanning: libraryState.scanning,
+                rootName: libraryState.rootName,
+                progress: libraryState.progress,
+            });
+            return;
+        }
+
         if (pathname === API_PREFIX + '/library') {
             if (url.searchParams.get('force') === '1') scanLibrary({ force: true }).catch(() => {});
             sendJson(res, 200, {
@@ -1011,8 +1234,12 @@ function createRequestHandler({ isGateway }) {
                 rootName: libraryState.rootName,
                 scannedAt: libraryState.scannedAt,
                 scanning: libraryState.scanning,
+                progress: libraryState.progress,
                 error: libraryState.error,
                 needsSetup: ROOT_ENTRIES.length === 0,
+                // 平台「可访问文件」授权已丢失（典型于卸载重装）：曲库根可能还读得动，
+                // 但应用内目录浏览的可选范围来自授权列表，界面要提示去重新授权而不是显示空白。
+                needsAuth: platformAuthorizedRoots().length === 0,
                 stats: libraryState.stats,
                 songs: libraryState.songs,
             });
@@ -1087,10 +1314,14 @@ function createRequestHandler({ isGateway }) {
             }
             sendJson(res, 200, {
                 ok: true,
-                root: MUSIC_ROOT, roots: MUSIC_ROOTS.slice(),
-                rootName: libraryState.rootName,
+                root: MUSIC_ROOT,
+                // roots 只放「可浏览的根」：早前这里写了两遍 roots，前一份（曲库根数组）被这一份覆盖，
+                // 前端拿到的一直是目录条目，别再让两个含义挤在同一个键上。
                 roots: await rootEntriesOf(roots),
+                rootName: libraryState.rootName,
+                configuredRoots: MUSIC_ROOTS.slice(),
                 configurable: Boolean(CONF_FILE),
+                needsAuth: platformAuthorizedRoots().length === 0,
                 scanning: libraryState.scanning,
             });
             return;
@@ -1311,6 +1542,7 @@ async function startGatewayListener(socketPath) {
 // 先修根目录再引导曲库：配置里的目录可能早就不存在（换存储 / 中文目录名），
 // 这一手能把「扫描 0 首 + 点导入又提示没授权」的循环在启动时就掐掉。
 (async () => {
+    await migrateLegacyCache();
     await healMusicRoots();
     await bootstrapLibrary();
 })().finally(async () => {

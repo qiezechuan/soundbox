@@ -15,7 +15,7 @@ export type GuidePage = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export const USER_GUIDE_PAGE_COUNT = 7;
 // 与 package.json 的 version 保持一致（应用版本经 vite 注入 __APP_VERSION__）：
 // 两者不等时，「本版功能介绍」会被判定成不是当前发布版，启动时该弹的那次就不弹了。
-export const USER_GUIDE_AUTO_OPEN_VERSION: string | null = '1.0.0';
+export const USER_GUIDE_AUTO_OPEN_VERSION: string | null = '1.0.1';
 
 export type HelpTabShortcut = {
     id: string;

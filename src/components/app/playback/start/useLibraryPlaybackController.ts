@@ -48,12 +48,11 @@ import type { PlaybackSnapshot, PlaybackNavigationOptions } from '../../../../ty
 import { getNavidromeMatchCacheKey, type NavidromeMatchData, type NavidromeSong } from '../../../../types/navidrome';
 import { applyQueueAddBehavior } from '../../../../utils/queueAddBehavior';
 import { loadOnlineLyricsState, resolveOnlineLyrics, saveOnlineLyricsState, getOnlineLyricsStateCacheKey } from '../../../../utils/onlineLyricsState';
-import { hasLocalSongCover } from '../../../../utils/localSongCover';
 import { isSameLocalSongRecord } from '../../../../utils/localSongRecordEquality';
 import { getLocalCoverAssetUrl } from '../../../../services/localCoverAssetUrl';
 import { applyMatchedMetadata } from '../../../../services/localLibraryCatalogService';
 import { setLocalSongPureMusicMark } from '../../../../services/localSongMatchSelectionService';
-import { buildLocalSongLyricMatchContext, shouldRefreshLocalSongLyricsFromMetadata, shouldRunLocalSongAutomaticMatch } from '../../../../utils/lyrics/localSongMatchContext';
+import { buildLocalSongLyricMatchContext, needsLocalSongAutomaticMatch } from '../../../../utils/lyrics/localSongMatchContext';
 import { getLocalLibraryCatalogSnapshot } from '../../../../services/localLibraryEntityRepository';
 import { setStatusMessage as setStatusMsg } from '../../../../stores/useStatusMessageStore';
 import { useLyricSettingsStore } from '../../../../stores/useLyricSettingsStore';
@@ -543,15 +542,11 @@ export function useLibraryPlaybackController({
         let updatedLocalSong = localSong;
         let matchedSongResult: SongResult | null = null;
         const onlineFirst = useLyricSettingsStore.getState().localLyricsPriority === 'online';
-        const needsLyricsMatch = (
-            (onlineFirst || (!localSong.hasLocalLyrics && !localSong.hasEmbeddedLyrics))
-            && (!localSong.matchedLyrics && !localSong.matchedIsPureMusic
-                || shouldRefreshLocalSongLyricsFromMetadata(localSong))
-        );
-        const needsCoverMatch = !hasLocalSongCover(localSong) && !localSong.onlineMetadata?.coverUrl;
 
         // 标记为纯音乐的歌 matchLyrics 整个不做（封面也是），这里就别提示「正在匹配歌词和封面」。
-        if (!localSong.markedPureMusic && (needsLyricsMatch || needsCoverMatch) && shouldRunLocalSongAutomaticMatch(localSong)) {
+        // 入库补全已经替整库跑过一次，走到这里还没结果的，多半是真的找不到：needsLocalSongAutomaticMatch
+        // 会替它把「别再问」也一并挡掉，于是切歌不再停下来等一次注定落空的检索。
+        if (needsLocalSongAutomaticMatch(localSong, onlineFirst)) {
             setStatusMsg({ type: 'info', text: t('status.matchingLyricsAndCover') || '' });
             try {
                 const { matchLyrics } = await import('../../../../services/localMusicService');
@@ -672,13 +667,8 @@ export function useLibraryPlaybackController({
         Object.assign(localSong, preparedLocalSong);
 
         const onlineFirst = useLyricSettingsStore.getState().localLyricsPriority === 'online';
-        const needsLyricsMatch = (
-            (onlineFirst || (!localSong.hasLocalLyrics && !localSong.hasEmbeddedLyrics))
-            && (!localSong.matchedLyrics && !localSong.matchedIsPureMusic
-                || shouldRefreshLocalSongLyricsFromMetadata(localSong))
-        );
-        const needsCoverMatch = !hasLocalSongCover(localSong) && !localSong.onlineMetadata?.coverUrl;
-        if (!localSong.markedPureMusic && (needsLyricsMatch || needsCoverMatch) && shouldRunLocalSongAutomaticMatch(localSong)) {
+        // 与切歌时同一套判定：入库补全已经跑过的，这里连预热都不用再发请求。
+        if (needsLocalSongAutomaticMatch(localSong, onlineFirst)) {
             try {
                 const { matchLyrics } = await import('../../../../services/localMusicService');
                 await matchLyrics(localSong);

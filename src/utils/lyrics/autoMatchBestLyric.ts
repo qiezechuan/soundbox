@@ -202,6 +202,21 @@ async function matchUnderArtist(
     const bestCandidates = new Map<LyricProviderSource, SongResult | null>();
     // Written by the steps below; the cast keeps the type wide for the reads after them.
     let lineByLineFallback = null as AutoMatchBestLyricMatch | null;
+    /**
+     * 逐行歌词只是兜底，但兜底也有可信度之分：
+     * - AMLL DB / 平台搜索给的逐行命中只证明「名字对上了」，同名不同版（Live、重制、翻唱）都会命中，
+     *   未必是手上这条录音；
+     * - LRCLIB 的签名命中要求曲名 + 歌手 + 专辑 + 时长全对，命中的就是这条录音本身。
+     * 所以「录音级」结果可以覆盖先前搜索来的逐行歌词，反过来不行 —— 否则 AMLL 先给了一版不适配的
+     * 逐行歌词，LRCLIB 里明明有这条录音，也会被当成「已经有歌词了」而永远轮不到。
+     */
+    let fallbackIsExactRecording = false;
+    const keepLineByLineFallback = (match: AutoMatchBestLyricMatch, exactRecording = false): void => {
+        if (!lineByLineFallback || (exactRecording && !fallbackIsExactRecording)) {
+            lineByLineFallback = match;
+            fallbackIsExactRecording = exactRecording;
+        }
+    };
 
     // A preferred source that is not on offer (Spotify with no account signed in) counts as none
     // chosen; the song's own platform is always on offer, its lyrics being in hand.
@@ -381,7 +396,7 @@ async function matchUnderArtist(
             console.log(`[autoMatchBestLyric] Found accepted ${source} lyric match!`);
             return match;
         }
-        lineByLineFallback ??= match;
+        keepLineByLineFallback(match);
         console.log(`[autoMatchBestLyric] Keeping ${source} line-by-line lyrics as fallback while checking for word-by-word lyrics.`);
         return null;
     };
@@ -413,7 +428,7 @@ async function matchUnderArtist(
                     if (result.lyrics.isWordByWord) {
                         return result;
                     }
-                    lineByLineFallback ??= result;
+                    keepLineByLineFallback(result);
                 }
             }
         }
@@ -428,7 +443,7 @@ async function matchUnderArtist(
                 if (searched.lyrics.isWordByWord) {
                     return searched;
                 }
-                lineByLineFallback ??= searched;
+                keepLineByLineFallback(searched);
             }
             console.log('[autoMatchBestLyric] AMLLDB search found no usable lyric; continuing with the next source.');
             return null;
@@ -439,7 +454,7 @@ async function matchUnderArtist(
             if (result.lyrics.isWordByWord) {
                 return result;
             }
-            lineByLineFallback ??= result;
+            keepLineByLineFallback(result);
         }
         console.log('[autoMatchBestLyric] AMLLDB auto probe finished after NCM miss; QQ AMLLDB probing is reserved for manual matching.');
         return null;
@@ -492,7 +507,7 @@ async function matchUnderArtist(
             console.log(`[autoMatchBestLyric] Found accepted lrclib word-by-word lyric match from entry ${signature.id}!`);
             return match;
         }
-        lineByLineFallback ??= match;
+        keepLineByLineFallback(match, true);
         console.log(`[autoMatchBestLyric] Keeping lrclib entry ${signature.id} line-by-line lyrics as fallback while checking for word-by-word lyrics.`);
         return null;
     };
@@ -501,10 +516,13 @@ async function matchUnderArtist(
     // entries are fetched by LRCLIB's ids. It gives no translations, so its lyric is kept as it is;
     // word-level wording ends the pick, line-level wording is only the fallback.
     const tryLrclib = async (): Promise<AutoMatchBestLyricResult> => {
-        if (lineByLineFallback) return null;
-
+        // 手上已有逐行兜底时也要问一次精确签名：AMLL 的逐行命中可能只是同名曲，
+        // 而 LRCLIB 的签名命中就是这条录音本身，值得覆盖刚才那份兜底。
         const signatureResult = await tryLrclibSignature();
         if (signatureResult) return signatureResult;
+
+        // 签名没中、手上又有逐行歌词了：再搜一遍也不会比手上这条更可信，省掉这次搜索。
+        if (lineByLineFallback) return null;
 
         const song = await getBestCandidate('lrclib');
         if (!song) return null;
@@ -525,7 +543,7 @@ async function matchUnderArtist(
             console.log('[autoMatchBestLyric] Found accepted lrclib word-by-word lyric match!');
             return match;
         }
-        lineByLineFallback ??= match;
+        keepLineByLineFallback(match);
         console.log('[autoMatchBestLyric] Keeping lrclib line-by-line lyrics as fallback while checking for word-by-word lyrics.');
         return null;
     };

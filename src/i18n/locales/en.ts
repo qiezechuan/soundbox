@@ -4360,6 +4360,37 @@ export default {
         "description": "When signed in, your own private playlists now load their songs, with real paging. Self-hosted backends must run qq-music-api 3.1.2 or later; older backends fall back automatically, and a playlist that cannot be read now says it is not public instead of silently showing as empty."
       }
     },
+    "v1_0_1": {
+      "intro": "1.0.1 clears the rough edges found right before release: choppy UI, lyric matching, scan speed and progress, library recovery after a reinstall, and text carets all over the interface.",
+      "perfTuning": {
+        "title": "One-tap optimization for choppy UI",
+        "description": "Settings → Animation & Performance now has a 'One-tap optimization' switch that enables static mode and disables the animated home background at once, so scrolling and page transitions feel smoother."
+      },
+      "lyricMatch": {
+        "title": "Lyric matching that actually falls back",
+        "description": "Before, a song missing from the AMLL database but present on LRCLIB still had to be matched by hand. It now falls back to whatever source has the lyrics and only asks you to choose when nothing matches."
+      },
+      "scanProgress": {
+        "title": "A real progress bar while scanning",
+        "description": "Scanning shows live progress and how many tracks have been handled, so a large library no longer feels like a black box that has frozen."
+      },
+      "lyricCache": {
+        "title": "Lyric lookups are not repeated",
+        "description": "Songs without lyrics also get their result recorded, so a rescan no longer queries lyric sources track by track. The second scan is much faster."
+      },
+      "fasterScan": {
+        "title": "Faster indexing",
+        "description": "Directory walking and metadata reads now run with wider concurrency, cutting the wait for the first scan of a large library."
+      },
+      "reinstallRestore": {
+        "title": "Reinstalling keeps your library roots",
+        "description": "The scan cache moved into the app data directory, and a reinstall restores library roots from the previous scan record — no more folders gone while the songs remain."
+      },
+      "textCursor": {
+        "title": "No more carets on display text",
+        "description": "Text selection and carets are disabled globally, so clicking titles and descriptions no longer shows an uneditable caret; inputs and copyable text still work as before."
+      }
+    },
     "v0_7_29": {
       "intro": "This release is a yinyue update: a flat-note icon, an installer that picks your music folder for you, and settings text that no longer shows a caret.",
       "appIcon": {

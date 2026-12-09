@@ -4360,6 +4360,37 @@ export default {
         "description": "Setelah masuk, playlist pribadi buatan Anda kini dapat memuat lagu dengan paging sungguhan. Backend yang di-host sendiri harus memakai qq-music-api 3.1.2 atau lebih baru; backend lama beralih otomatis, dan playlist yang tidak dapat dibaca kini menjelaskan bahwa playlist itu tidak publik, alih-alih tampil kosong tanpa keterangan."
       }
     },
+    "v1_0_1": {
+      "intro": "1.0.1 merapikan masalah yang muncul sebelum rilis: antarmuka tersendat, pencocokan lirik, kecepatan dan progres pemindaian, pemulihan pustaka setelah pasang ulang, serta kursor teks di seluruh antarmuka.",
+      "perfTuning": {
+        "title": "Optimalkan sekali klik saat antarmuka tersendat",
+        "description": "Di Pengaturan → Animasi & Performa kini ada tombol 'Optimalkan sekali klik' yang langsung mengaktifkan mode statis dan mematikan latar beranda beranimasi, jadi menggulir dan perpindahan halaman terasa lebih lancar."
+      },
+      "lyricMatch": {
+        "title": "Pencocokan lirik kini punya cadangan",
+        "description": "Dulu lagu yang tidak ada di basis data AMLL tapi ada di LRCLIB tetap harus dicocokkan manual. Sekarang sistem memakai sumber lirik mana pun yang tersedia dan baru meminta Anda memilih bila tidak ada yang cocok."
+      },
+      "scanProgress": {
+        "title": "Ada bilah progres saat memindai",
+        "description": "Pemindaian menampilkan progres langsung dan jumlah trek yang sudah diproses, jadi pustaka besar tidak lagi terasa seperti kotak hitam yang macet."
+      },
+      "lyricCache": {
+        "title": "Pencarian lirik tidak diulang",
+        "description": "Lagu tanpa lirik juga dicatat hasilnya, sehingga pemindaian ulang tidak lagi meminta lirik lagu demi lagu. Pemindaian kedua jauh lebih cepat."
+      },
+      "fasterScan": {
+        "title": "Indeks lebih cepat",
+        "description": "Penelusuran direktori dan pembacaan metadata kini berjalan dengan konkurensi lebih besar, memangkas waktu tunggu pemindaian pertama pustaka besar."
+      },
+      "reinstallRestore": {
+        "title": "Pasang ulang tidak menghilangkan akar pustaka",
+        "description": "Cache pemindaian dipindah ke direktori data aplikasi, dan saat dipasang ulang akar pustaka dipulihkan dari catatan pemindaian terakhir — tidak lagi folder hilang sementara lagu tetap ada."
+      },
+      "textCursor": {
+        "title": "Tidak ada kursor di teks tampilan",
+        "description": "Seleksi teks dan kursor dinonaktifkan secara global, jadi mengeklik judul dan keterangan tidak lagi memunculkan kursor yang tak bisa diedit; kolom input dan teks yang bisa disalin tetap normal."
+      }
+    },
     "v0_7_29": {
       "intro": "Rilis ini adalah pembaruan yinyue: ikon not datar, pemasang yang memilih folder musik Anda, dan teks pengaturan yang tidak lagi menampilkan kursor.",
       "appIcon": {
