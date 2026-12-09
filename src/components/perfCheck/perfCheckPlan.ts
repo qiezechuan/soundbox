@@ -25,6 +25,14 @@ export interface PerfCheckLadderContext {
 }
 
 /**
+ * The two switches a recommendation turns on beside the three measured ones: static mode (the
+ * lattice background still) and the home background not animating. Both cost the compositor work on
+ * every page, which the check cannot measure - it measures the lyric picture alone - so they ride
+ * along with whatever set of settings the user applies rather than being a step of the ladder.
+ */
+export const PERF_CHECK_LIGHTER_EXTRAS = { staticMode: true, disableHomeDynamicBackground: true } as const;
+
+/**
  * The settings the check tries, cheapest change first: the user's own, then each step giving up a
  * little more - antialiasing off, the canvas at 0.75, the frame rate capped at 60, the canvas at 0.5 -
  * each on top of the ones before. A step that would draw the same as the one before is left out: the
@@ -35,7 +43,10 @@ export const buildPerfCheckLadder = (
     current: PerfCheckSettings,
     { refreshMs, autoAntialias }: PerfCheckLadderContext,
 ): { settings: PerfCheckSettings; changes: (keyof PerfCheckSettings)[] }[] => {
-    const steps: { settings: PerfCheckSettings; changes: (keyof PerfCheckSettings)[] }[] = [{ settings: current, changes: [] }];
+    // The ladder is about the measured three only; the two lighter switches are added when a set is
+    // applied (PerfCheckResults), so `changes` and the comparison stay about what was measured.
+    const start: PerfCheckSettings = { ...current };
+    const steps: { settings: PerfCheckSettings; changes: (keyof PerfCheckSettings)[] }[] = [{ settings: start, changes: [] }];
     const next = (patch: Partial<PerfCheckSettings>) => {
         const last = steps[steps.length - 1].settings;
         const changes = (Object.keys(patch) as (keyof PerfCheckSettings)[]).filter(key => patch[key] !== last[key]);

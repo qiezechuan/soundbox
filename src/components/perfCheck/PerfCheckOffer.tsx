@@ -27,6 +27,11 @@ const applyChoice = (choice: PerfCheckSettings) => {
     const visualizer = useVisualizerSettingsStore.getState();
     visualizer.handleSetVisualizerFrameRate(choice.frameRate);
     visualizer.handleSetLyricRenderQuality({ scale: choice.scale, antialias: choice.antialias });
+    // The lighter switches ride along with any set of settings applied: switched on, never off, so
+    // applying a set never undoes what the user turned on by hand in the settings window.
+    const theme = useThemeSettingsStore.getState();
+    if (choice.staticMode && !theme.staticMode) theme.handleToggleStaticMode(true);
+    if (choice.disableHomeDynamicBackground && !theme.disableHomeDynamicBackground) theme.handleToggleDisableHomeDynamicBackground(true);
     console.info('[PerfCheck] applied', choice);
     setStatusMessage({ type: 'success', text: i18n.t('perfCheck.appliedNotice') });
 };

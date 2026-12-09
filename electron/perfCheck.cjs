@@ -29,7 +29,11 @@ const readChoice = (value) => {
     if (!value || typeof value !== 'object') return null;
     const { frameRate, scale, antialias } = value;
     if (!FRAME_RATES.has(frameRate) || !RENDER_SCALES.has(scale) || !ANTIALIAS.has(antialias)) return null;
-    return { frameRate, scale, antialias };
+    // The two lighter switches the recommendation turns on beside the measured three (perfCheckPlan.ts).
+    const choice = { frameRate, scale, antialias };
+    if (typeof value.staticMode === 'boolean') choice.staticMode = value.staticMode;
+    if (typeof value.disableHomeDynamicBackground === 'boolean') choice.disableHomeDynamicBackground = value.disableHomeDynamicBackground;
+    return choice;
 };
 
 /** Every process's memory, MB, by Chromium's process type ('Browser', 'GPU', 'Tab', 'Utility', ...). */

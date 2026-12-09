@@ -5,6 +5,7 @@ import ConfirmDialog from '../../../shared/ConfirmDialog';
 import { MOTION_SURFACE_IDS, useMotionSettingsStore, type MotionSurfaceId } from '../../../../stores/useMotionSettingsStore';
 import { useDesktopSettingsStore } from '../../../../stores/useDesktopSettingsStore';
 import { usePlayerChromeSettingsStore } from '../../../../stores/usePlayerChromeSettingsStore';
+import { setStatusMessage } from '../../../../stores/useStatusMessageStore';
 import { useThemeSettingsStore } from '../../../../stores/useThemeSettingsStore';
 import { useVisualizerSettingsStore } from '../../../../stores/useVisualizerSettingsStore';
 import type { LyricAntialias } from '../../../../types';
@@ -34,11 +35,15 @@ const IS_LINUX = typeof navigator !== 'undefined' && navigator.userAgent.toLower
 /** The render GPU choice only does something in the Windows desktop app (electron/gpuPreference.cjs). */
 const IS_WINDOWS_DESKTOP = typeof window !== 'undefined' && window.electron?.platform === 'win32';
 
+/** Whether this is the desktop app: the one-tap optimisation below is for the browser, which has no performance check. */
+const IS_ELECTRON_RUNTIME = typeof window !== 'undefined' && Boolean(window.electron?.platform);
+
 const PERFORMANCE: SettingsGroupDef = { id: 'graphicsPerformance', titleKey: 'options.labPerformanceSection' };
 const MOTION: SettingsGroupDef = { id: 'graphicsMotion', titleKey: 'options.reduceMotionSection' };
 
 const O = {
     perfCheck: option(PERFORMANCE, 'perfCheck', 'options.perfCheck', { electronOnly: true }),
+    quickOptimize: option(PERFORMANCE, 'quickOptimize', 'options.quickOptimize', { available: () => !IS_ELECTRON_RUNTIME }),
     staticMode: option(PERFORMANCE, 'enableStaticMode', 'options.enableStaticMode'),
     homeBackground: option(PERFORMANCE, 'disableHomeDynamicBackground', 'options.disableHomeDynamicBackground'),
     nativeBlur: option(PERFORMANCE, 'enablePlayerPageNativeBlur', 'options.enablePlayerPageNativeBlur'),
@@ -100,11 +105,21 @@ const GraphicsPage: React.FC = () => {
     })));
     // Native blur can drop frames on some GPUs, so switching it on asks first.
     const [nativeBlurAsking, setNativeBlurAsking] = useState(false);
+    // The browser's one-tap optimisation: two switches at once, so it asks before it changes them.
+    const [quickOptimizeAsking, setQuickOptimizeAsking] = useState(false);
     const frameRateLimited = visualizer.frameRate !== 'off';
+    const alreadyLighter = theme.staticMode && theme.homeBackgroundOff;
 
     return (
         <>
             <Group def={PERFORMANCE}>
+                {!isElectron && (
+                    <Row option={O.quickOptimize} hint={t('options.quickOptimizeDesc')}>
+                        <Button onClick={() => setQuickOptimizeAsking(true)} disabled={alreadyLighter}>
+                            {t(alreadyLighter ? 'options.quickOptimizeAlready' : 'options.quickOptimizeRun')}
+                        </Button>
+                    </Row>
+                )}
                 {isElectron && (
                     <Row option={O.perfCheck} hint={t('options.perfCheckDesc')}>
                         <Button onClick={() => openPerfCheck()}>{t('options.perfCheckRun')}</Button>
@@ -189,6 +204,22 @@ const GraphicsPage: React.FC = () => {
                     </Row>
                 ))}
             </Group>
+
+            <ConfirmDialog
+                isOpen={quickOptimizeAsking}
+                isDaylight={isDaylight}
+                title={t('options.quickOptimizeConfirmTitle')}
+                description={t('options.quickOptimizeConfirmDesc')}
+                confirmText={t('options.quickOptimizeConfirmAction')}
+                onConfirm={() => {
+                    setQuickOptimizeAsking(false);
+                    // Only what is off, so an already-on switch does not announce itself again.
+                    if (!theme.staticMode) theme.setStaticMode(true);
+                    if (!theme.homeBackgroundOff) theme.setHomeBackgroundOff(true);
+                    setStatusMessage({ type: 'success', text: t('options.quickOptimizeDone') });
+                }}
+                onClose={() => setQuickOptimizeAsking(false)}
+            />
 
             <ConfirmDialog
                 isOpen={nativeBlurAsking}

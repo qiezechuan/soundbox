@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Gauge, X } from 'lucide-react';
-import { rateStep, type PerfCheckRating } from './perfCheckPlan';
-import { settingLabels, settingsLine } from './perfCheckText';
+import { PERF_CHECK_LIGHTER_EXTRAS, rateStep, type PerfCheckRating } from './perfCheckPlan';
+import { lighterLine, settingLabels, settingsLine } from './perfCheckText';
 import type { PerfCheckFrames, PerfCheckReport, PerfCheckSettings, PerfCheckStepResult } from './perfCheckTypes';
 
 // src/components/perfCheck/PerfCheckResults.tsx
@@ -13,6 +13,8 @@ import type { PerfCheckFrames, PerfCheckReport, PerfCheckSettings, PerfCheckStep
 // in this window; "apply" hands it to the main window. Nothing is applied by itself. The raw numbers
 // (the 1% low, memory) sit behind "details".
 
+// Only what the check measured: the two lighter switches (static mode, the home background still) are
+// not measured, and come with any set applied, so they never tell one set from another.
 const sameSettings = (a: PerfCheckSettings, b: PerfCheckSettings) => (
     a.frameRate === b.frameRate && a.scale === b.scale && a.antialias === b.antialias
 );
@@ -70,6 +72,8 @@ const PerfCheckResults: React.FC<PerfCheckResultsProps> = ({ report, current, on
                     ? { tone: 'behind', title: t('perfCheck.verdictAnalysisSlowTitle'), body: t('perfCheck.verdictAnalysisSlow', names) }
                     : { tone: 'poor', title: t('perfCheck.verdictTooSlowTitle'), body: t('perfCheck.verdictTooSlow', names) };
     const offerRecommended = report.recommended !== 0 && !sameSettings(recommended.settings, current);
+    // The switches that come with whatever is applied, named once here so the table stays about the measurements.
+    const lighter = lighterLine(t, PERF_CHECK_LIGHTER_EXTRAS);
 
     const choose = (index: number) => {
         setSelected(index);
@@ -77,7 +81,10 @@ const PerfCheckResults: React.FC<PerfCheckResultsProps> = ({ report, current, on
     };
     const apply = async (index: number) => {
         setApplyFailed(false);
-        const done = await window.electron?.applyPerfCheckChoice?.(report.steps[index].settings).catch(() => false);
+        // Applying any set takes the two lighter switches with it: not measured here, but they save the
+        // compositor on every page, which is where a slow computer feels it.
+        const choice: PerfCheckSettings = { ...report.steps[index].settings, ...PERF_CHECK_LIGHTER_EXTRAS };
+        const done = await window.electron?.applyPerfCheckChoice?.(choice).catch(() => false);
         if (done) setApplied(index);
         else setApplyFailed(true);
     };
@@ -129,6 +136,8 @@ const PerfCheckResults: React.FC<PerfCheckResultsProps> = ({ report, current, on
                             </button>
                         )
                     )}
+                    {/* The switches that come with any set applied, named once so the table stays about the measurements. */}
+                    {lighter && report.gpuAnalysis && <p className="mt-2 text-xs leading-relaxed text-white/60">{lighter}</p>}
                 </div>
 
                 <h2 className="mt-6 text-sm font-medium text-white/80">{t('perfCheck.compareTitle')}</h2>

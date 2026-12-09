@@ -9,6 +9,14 @@ export interface PerfCheckSettings {
     frameRate: VisualizerFrameRate;
     scale: LyricRenderScale;
     antialias: LyricAntialias;
+    /**
+     * The two lighter switches that come with a recommendation beside the three measured settings:
+     * the interface's own motion off. Neither is measured - the check measures the lyric picture
+     * alone - so they are not steps of the ladder and never show up in `changes`; applying a set
+     * adds them (PerfCheckResults.apply), and the main window switches them on with it.
+     */
+    staticMode?: boolean;
+    disableHomeDynamicBackground?: boolean;
 }
 
 /** Every process's memory from the main process, MB: summed, and by Chromium's process type. */
